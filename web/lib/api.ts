@@ -9,6 +9,28 @@ export type User = {
   created_at: string;
 };
 
+export type ChallengeSummary = {
+  id: string;
+  title: string;
+  duration_seconds: number;
+  join_code: string;
+  status: string;
+  question_count: number;
+  created_at: string;
+};
+
+export type NewQuestion = {
+  text: string;
+  options: string[];
+  correct_index: number;
+};
+
+export type NewChallenge = {
+  title: string;
+  duration_seconds: number;
+  questions: NewQuestion[];
+};
+
 export class ApiError extends Error {
   status: number;
 
