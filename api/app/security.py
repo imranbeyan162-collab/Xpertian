@@ -1,5 +1,25 @@
+import os
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from dotenv import load_dotenv
+
+# Read the secret settings from the api/.env file
+load_dotenv()
+
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+if len(SECRET_KEY) < 32:
+    raise RuntimeError("SECRET_KEY is missing or too short. Add it to the api/.env file.")
+
+# On the real website (https) this must be "true". On your own PC it stays "false".
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+
+COOKIE_NAME = "access_token"
+ALGORITHM = "HS256"
+TOKEN_LIFETIME_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
 _hasher = PasswordHasher()
 
@@ -15,3 +35,28 @@ def verify_password(password: str, password_hash: str) -> bool:
         return _hasher.verify(password_hash, password)
     except (VerificationError, InvalidHashError):
         return False
+
+
+# A fake scrambled password. We check against it when the email is unknown,
+# so a wrong email takes as long to answer as a wrong password.
+DUMMY_HASH = hash_password("not-a-real-password")
+
+
+def create_access_token(user_id: uuid.UUID) -> str:
+    """Make a signed pass that proves who the person is."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "iat": now,
+        "exp": now + timedelta(seconds=TOKEN_LIFETIME_SECONDS),
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def read_access_token(token: str) -> uuid.UUID | None:
+    """Return the user id inside a pass, or None if it is fake or expired."""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return uuid.UUID(payload["sub"])
+    except (jwt.InvalidTokenError, KeyError, ValueError):
+        return None

@@ -12,6 +12,13 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class UserLogin(BaseModel):
+    """What a person must send us to log in."""
+
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
 class UserOut(BaseModel):
     """What we send back. Notice: no password in here, ever."""
 
