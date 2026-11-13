@@ -1,15 +1,9 @@
+# api/app/schemas.py
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    EmailStr,
-    Field,
-    StringConstraints,
-    model_validator,
-)
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 # ---------- Accounts ----------
 
@@ -43,50 +37,21 @@ class UserOut(BaseModel):
 # ---------- Challenges ----------
 
 # Text with the spaces at both ends removed, and a size limit
-TitleText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
-QuestionText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
-OptionText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+TopicText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=200)]
 
 
-class QuestionCreate(BaseModel):
-    """One question, as the creator sends it."""
+class ChallengeGenerate(BaseModel):
+    """What a person sends to have the AI build a challenge."""
 
-    text: QuestionText
-    options: list[OptionText] = Field(min_length=2, max_length=6)
-    correct_index: int = Field(ge=0)
-
-    @model_validator(mode="after")
-    def check_options(self):
-        if self.correct_index >= len(self.options):
-            raise ValueError("The correct answer must be one of the options.")
-        if len({option.lower() for option in self.options}) != len(self.options):
-            raise ValueError("Each option must be different.")
-        return self
-
-
-class ChallengeCreate(BaseModel):
-    """A whole challenge, as the creator sends it."""
-
-    title: TitleText
+    topic: TopicText
+    question_count: int = Field(ge=3, le=20)
+    difficulty: Literal["easy", "medium", "hard"]
     duration_seconds: int = Field(ge=30, le=3600)
-    questions: list[QuestionCreate] = Field(min_length=1, max_length=50)
-
-
-class QuestionOwnerOut(BaseModel):
-    """A question as its creator sees it, with the right answer.
-    Players must never receive this one."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: uuid.UUID
-    position: int
-    text: str
-    options: list[str]
-    correct_index: int
 
 
 class ChallengeSummary(BaseModel):
-    """The short version, for lists."""
+    """What we send back about a challenge.
+    No questions and no answers in here, so nobody can peek before playing."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -97,9 +62,3 @@ class ChallengeSummary(BaseModel):
     status: str
     question_count: int
     created_at: datetime
-
-
-class ChallengeOut(ChallengeSummary):
-    """The full version, for the creator."""
-
-    questions: list[QuestionOwnerOut]

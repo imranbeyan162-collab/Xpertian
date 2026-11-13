@@ -1,3 +1,4 @@
+// web/lib/api.ts
 // The one place the website talks to the API from.
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -19,16 +20,13 @@ export type ChallengeSummary = {
   created_at: string;
 };
 
-export type NewQuestion = {
-  text: string;
-  options: string[];
-  correct_index: number;
-};
+export type Difficulty = "easy" | "medium" | "hard";
 
-export type NewChallenge = {
-  title: string;
+export type ChallengeRequest = {
+  topic: string;
+  question_count: number;
+  difficulty: Difficulty;
   duration_seconds: number;
-  questions: NewQuestion[];
 };
 
 export class ApiError extends Error {
