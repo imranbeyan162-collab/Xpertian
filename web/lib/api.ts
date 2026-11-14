@@ -29,6 +29,19 @@ export type ChallengeRequest = {
   duration_seconds: number;
 };
 
+export type Lobby = {
+  title: string;
+  join_code: string;
+  // "draft" = waiting in the lobby, "live" = being played, "finished" = time is up
+  status: "draft" | "live" | "finished";
+  duration_seconds: number;
+  question_count: number;
+  host: string;
+  is_host: boolean;
+  players: string[];
+  seconds_left: number | null;
+};
+
 export class ApiError extends Error {
   status: number;
 

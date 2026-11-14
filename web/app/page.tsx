@@ -1,11 +1,13 @@
+// web/app/page.tsx
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type SyntheticEvent } from "react";
 
 import { Logo } from "../components/logo";
 import { api, type ChallengeSummary } from "../lib/api";
-import { PRIMARY_BUTTON, SECONDARY_BUTTON, SMALL_BUTTON } from "../lib/styles";
+import { INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON, SMALL_BUTTON } from "../lib/styles";
 import { useCurrentUser } from "../lib/use-current-user";
 
 function formatTimer(seconds: number): string {
@@ -16,7 +18,10 @@ function formatTimer(seconds: number): string {
 }
 
 export default function HomePage() {
+  const router = useRouter();
   const [user, setUser] = useCurrentUser();
+  const [joinCode, setJoinCode] = useState("");
+  const [joinError, setJoinError] = useState<string | null>(null);
   // null while loading, "error" if the list couldn't be fetched
   const [challenges, setChallenges] = useState<ChallengeSummary[] | null | "error">(null);
 
@@ -47,6 +52,16 @@ export default function HomePage() {
       setUser(null);
       setChallenges(null);
     }
+  }
+
+  function handleJoin(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = joinCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) {
+      setJoinError("Join codes are 6 letters and numbers, like K7MQ2X.");
+      return;
+    }
+    router.push(`/play?code=${code}`);
   }
 
   return (
@@ -85,6 +100,37 @@ export default function HomePage() {
 
       {loggedIn && (
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-6">
+          <section className="mb-8 rounded-2xl border border-line bg-panel p-5">
+            <h2 className="text-base font-semibold text-ink">Join a challenge</h2>
+            <p className="mt-1 text-sm text-muted">Got a code from a friend? Enter it here.</p>
+            <form onSubmit={handleJoin} noValidate className="mt-3 flex gap-2">
+              <label htmlFor="join-code" className="sr-only">
+                Join code
+              </label>
+              <input
+                id="join-code"
+                type="text"
+                autoComplete="off"
+                placeholder="K7MQ2X"
+                value={joinCode}
+                onChange={(event) => {
+                  // Keep only letters and numbers, at most 6 of them
+                  setJoinCode(event.target.value.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6));
+                  setJoinError(null);
+                }}
+                className={`h-11 font-mono uppercase tracking-widest ${INPUT}`}
+              />
+              <button type="submit" className={`shrink-0 ${SECONDARY_BUTTON}`}>
+                Join
+              </button>
+            </form>
+            {joinError && (
+              <p role="alert" className="mt-3 rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">
+                {joinError}
+              </p>
+            )}
+          </section>
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-semibold tracking-tight text-ink">Your challenges</h1>
             <Link href="/challenges/new" className={PRIMARY_BUTTON}>
@@ -102,7 +148,7 @@ export default function HomePage() {
             <div className="mt-6 rounded-2xl border border-line bg-panel p-8 text-center">
               <h2 className="text-lg font-semibold text-ink">Create your first challenge</h2>
               <p className="mt-1 text-sm text-muted">
-                Write a few questions, set a timer, and you&apos;re ready to compete.
+                Give the AI a topic, pick a timer, and you&apos;re ready to compete.
               </p>
             </div>
           )}
@@ -122,11 +168,16 @@ export default function HomePage() {
                       {formatTimer(challenge.duration_seconds)}
                     </p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-xs text-muted">Join code</p>
-                    <p className="font-mono text-lg font-semibold tracking-widest text-accent">
-                      {challenge.join_code}
-                    </p>
+                  <div className="flex shrink-0 items-center gap-4">
+                    <div className="text-right">
+                      <p className="text-xs text-muted">Join code</p>
+                      <p className="font-mono text-lg font-semibold tracking-widest text-accent">
+                        {challenge.join_code}
+                      </p>
+                    </div>
+                    <Link href={`/play?code=${challenge.join_code}`} className={SMALL_BUTTON}>
+                      Open
+                    </Link>
                   </div>
                 </li>
               ))}

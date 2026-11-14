@@ -62,3 +62,28 @@ class ChallengeSummary(BaseModel):
     status: str
     question_count: int
     created_at: datetime
+
+
+# ---------- Playing ----------
+
+
+class JoinRequest(BaseModel):
+    """What a person sends to join a challenge: its 6-character code."""
+
+    code: str = Field(min_length=6, max_length=6, pattern=r"^[A-Za-z0-9]+$")
+
+
+class LobbyOut(BaseModel):
+    """Everything the waiting room needs to show. No questions, no answers."""
+
+    title: str
+    join_code: str
+    # "draft" = waiting in the lobby, "live" = being played, "finished" = time is up
+    status: str
+    duration_seconds: int
+    question_count: int
+    host: str
+    is_host: bool
+    players: list[str]
+    # Only set while the challenge is live
+    seconds_left: int | None
