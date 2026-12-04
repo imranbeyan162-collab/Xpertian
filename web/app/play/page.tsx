@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Lobby } from "../../components/lobby";
 
 export const metadata: Metadata = {
-  title: "Lobby | Arena",
+  title: "Challenge room",
 };
 
 export default function PlayPage() {

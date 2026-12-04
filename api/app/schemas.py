@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 # ---------- Accounts ----------
 
@@ -31,13 +31,84 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: EmailStr
     username: str
+    display_name: str
+    # Where to load the profile photo from, or empty if there is none
+    avatar_url: str | None = None
     created_at: datetime
+
+
+# ---------- Profiles and connections ----------
+
+NameText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
+HeadlineText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
+BioText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+InterestText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+
+
+class ProfileUpdate(BaseModel):
+    """What a person sends to change their own profile."""
+
+    display_name: NameText
+    headline: HeadlineText
+    bio: BioText
+    interests: list[InterestText] = Field(max_length=10)
+
+    @field_validator("interests")
+    @classmethod
+    def no_repeats(cls, interests: list[str]) -> list[str]:
+        """Drop interests that are written twice, like "Maths" and "maths"."""
+        seen: set[str] = set()
+        unique = []
+        for interest in interests:
+            if interest.lower() not in seen:
+                seen.add(interest.lower())
+                unique.append(interest)
+        return unique
+
+
+# A profile photo: a small JPEG picture written as base64 text.
+# 400,000 characters is about 300 KB, far more than a 256 x 256 photo needs.
+AvatarText = Annotated[str, StringConstraints(min_length=100, max_length=400_000)]
+
+
+class AvatarIn(BaseModel):
+    """A new profile photo."""
+
+    photo: AvatarText
+
+
+class ProfileOut(BaseModel):
+    """A profile as other people see it. Notice: no email in here."""
+
+    username: str
+    display_name: str
+    # Where to load the profile photo from, or empty if there is none
+    avatar_url: str | None
+    headline: str
+    bio: str
+    interests: list[str]
+    # How this person relates to whoever is asking:
+    # "self", "none", "connected", "request_sent" or "request_received"
+    relation: str
+    # True when they are using the app right now. Only your connections can see this.
+    online: bool
+    # Interests this person has in common with whoever is asking
+    shared_interests: list[str]
+
+
+class ConnectionsOut(BaseModel):
+    """Everyone you're connected to, plus requests waiting in both directions."""
+
+    connected: list[ProfileOut]
+    received: list[ProfileOut]
+    sent: list[ProfileOut]
 
 
 # ---------- Challenges ----------
 
 # Text with the spaces at both ends removed, and a size limit
-TopicText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=200)]
+# At least 2 characters, so short topics in any language work, like "AI" or "数学"
+TopicText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
 
 
 class ChallengeGenerate(BaseModel):
@@ -46,6 +117,17 @@ class ChallengeGenerate(BaseModel):
     topic: TopicText
     question_count: int = Field(ge=3, le=20)
     difficulty: Literal["easy", "medium", "hard"]
+    duration_seconds: int = Field(ge=30, le=3600)
+
+
+# One photo: JPEG bytes written as base64 text. About 4 million characters is 3 MB.
+PhotoText = Annotated[str, StringConstraints(min_length=100, max_length=4_200_000)]
+
+
+class ChallengeFromPhotos(BaseModel):
+    """What a person sends to have the AI build a challenge from photos of a paper."""
+
+    photos: list[PhotoText] = Field(min_length=1, max_length=3)
     duration_seconds: int = Field(ge=30, le=3600)
 
 
@@ -60,6 +142,8 @@ class ChallengeSummary(BaseModel):
     duration_seconds: int
     join_code: str
     status: str
+    # "waiting" before the start, "live" while it runs, "finished" after
+    phase: str
     question_count: int
     created_at: datetime
 
@@ -68,9 +152,55 @@ class ChallengeSummary(BaseModel):
 
 
 class JoinRequest(BaseModel):
-    """What a person sends to join a challenge: its 6-character code."""
+    """What a person sends to enter a room: its 6-character code.
+    The code only works for the host and for people who were invited."""
 
     code: str = Field(min_length=6, max_length=6, pattern=r"^[A-Za-z0-9]+$")
+
+
+class InviteRequest(BaseModel):
+    """Who the host wants to invite."""
+
+    username: str = Field(min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_]+$")
+
+
+class InvitableOut(BaseModel):
+    """One of the host's connections, and where their invitation stands."""
+
+    username: str
+    display_name: str
+    avatar_url: str | None
+    # "none" = not invited yet, "invited", "joined" or "declined"
+    state: str
+    # True when they are using the app right now
+    online: bool
+
+
+class InvitationOut(BaseModel):
+    """An invitation waiting for your answer."""
+
+    id: uuid.UUID
+    title: str
+    host: str
+    host_name: str
+    host_avatar_url: str | None
+    question_count: int
+    duration_seconds: int
+
+
+class InvitationAccepted(BaseModel):
+    """Where to go after accepting: the room's code."""
+
+    join_code: str
+
+
+class PlayerOut(BaseModel):
+    """One player in the room, and how many questions they have answered."""
+
+    username: str
+    display_name: str
+    avatar_url: str | None
+    answered: int
 
 
 class LobbyOut(BaseModel):
@@ -78,12 +208,64 @@ class LobbyOut(BaseModel):
 
     title: str
     join_code: str
-    # "draft" = waiting in the lobby, "live" = being played, "finished" = time is up
+    # "draft" = waiting in the lobby, "live" = being played, "finished" = it's over
     status: str
     duration_seconds: int
     question_count: int
     host: str
+    host_name: str
     is_host: bool
-    players: list[str]
-    # Only set while the challenge is live
+    # The username of the person asking
+    you: str
+    players: list[PlayerOut]
+    # Only set once the challenge has started
     seconds_left: int | None
+    # The host's connections, so they can invite them. Empty for everyone else.
+    invitable: list[InvitableOut]
+
+
+class VoicePass(BaseModel):
+    """What the browser needs to join a voice room."""
+
+    url: str
+    token: str
+
+
+class AnswerIn(BaseModel):
+    """A player's pick for one question."""
+
+    question_id: uuid.UUID
+    chosen_index: int = Field(ge=0, le=9)
+
+
+class GameQuestion(BaseModel):
+    """A question as a player sees it."""
+
+    id: uuid.UUID
+    text: str
+    options: list[str]
+    # What this player picked, or empty if they haven't answered yet
+    your_answer: int | None
+    # The right answer. Stays empty until the challenge is finished.
+    correct_index: int | None
+
+
+class RankRow(BaseModel):
+    """One line of the final ranking."""
+
+    username: str
+    display_name: str
+    avatar_url: str | None
+    score: int
+    correct: int
+    answered: int
+
+
+class GameOut(BaseModel):
+    """The game as one player sees it."""
+
+    status: str
+    seconds_left: int
+    questions: list[GameQuestion]
+    # Empty until the challenge is finished
+    ranking: list[RankRow]

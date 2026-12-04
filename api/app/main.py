@@ -7,19 +7,32 @@ from sqlalchemy.orm import Session
 from app.auth import router as auth_router
 from app.challenges import router as challenges_router
 from app.database import Base, engine, get_db
+from app.invitations import router as invitations_router
+from app.people import router as people_router
 from app.play import router as play_router
+from app.ranked import router as ranked_router
 
 # Create any tables that don't exist yet
 Base.metadata.create_all(bind=engine)
 
 # Add columns that were introduced after a table was first created.
 # Each line is safe to run again and again.
+UPGRADES = [
+    "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS started_at TIMESTAMP WITH TIME ZONE",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(60) NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS headline VARCHAR(120) NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS bio VARCHAR(500) NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS interests JSON NOT NULL DEFAULT '[]'",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMP WITH TIME ZONE",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar BYTEA",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS has_avatar BOOLEAN NOT NULL DEFAULT false",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_version INTEGER NOT NULL DEFAULT 0",
+]
 with engine.begin() as connection:
-    connection.execute(
-        text("ALTER TABLE challenges ADD COLUMN IF NOT EXISTS started_at TIMESTAMP WITH TIME ZONE")
-    )
+    for upgrade in UPGRADES:
+        connection.execute(text(upgrade))
 
-app = FastAPI(title="Arena API")
+app = FastAPI(title="Xpertia API")
 
 # Only our own website is allowed to talk to this API
 app.add_middleware(
@@ -32,7 +45,10 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(challenges_router)
+app.include_router(invitations_router)
+app.include_router(people_router)
 app.include_router(play_router)
+app.include_router(ranked_router)
 
 
 @app.get("/health")

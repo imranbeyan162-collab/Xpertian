@@ -1,3 +1,6 @@
+# api/app/auth.py
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
@@ -20,6 +23,8 @@ from app.security import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 TAKEN_MESSAGE = "That email or username is already taken."
+# We note that someone is active at most this often, to keep the database calm
+NOTE_ACTIVITY_EVERY_SECONDS = 15
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
@@ -29,6 +34,13 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = db.get(User, user_id) if user_id else None
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Please log in.")
+
+    # Remember that this person is active right now. This drives the green "online" dot.
+    now = datetime.now(timezone.utc)
+    last_seen = user.last_seen_at
+    if last_seen is None or (now - last_seen).total_seconds() > NOTE_ACTIVITY_EVERY_SECONDS:
+        user.last_seen_at = now
+        db.commit()
     return user
 
 
@@ -55,7 +67,7 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
     except IntegrityError:
         # Two people grabbed the same name at the same moment
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TAKEN_MESSAGE)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TAKEN_MESSAGE) from None
 
     db.refresh(user)
     return user

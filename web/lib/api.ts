@@ -7,7 +7,42 @@ export type User = {
   id: string;
   email: string;
   username: string;
+  display_name: string;
+  // Where the profile photo lives, or null if there is none
+  avatar_url: string | null;
   created_at: string;
+};
+
+// How another person relates to you
+export type Relation = "self" | "none" | "connected" | "request_sent" | "request_received";
+
+export type Profile = {
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  headline: string;
+  bio: string;
+  interests: string[];
+  relation: Relation;
+  // True when they are using the app right now. Only shown for your connections.
+  online: boolean;
+  // Interests this person has in common with you
+  shared_interests: string[];
+};
+
+export type ProfileUpdate = {
+  display_name: string;
+  headline: string;
+  bio: string;
+  interests: string[];
+};
+
+export type Connections = {
+  connected: Profile[];
+  // Requests other people sent to you
+  received: Profile[];
+  // Requests you sent that haven't been answered
+  sent: Profile[];
 };
 
 export type ChallengeSummary = {
@@ -16,6 +51,8 @@ export type ChallengeSummary = {
   duration_seconds: number;
   join_code: string;
   status: string;
+  // "waiting" before the start, "live" while it runs, "finished" after
+  phase: "waiting" | "live" | "finished";
   question_count: number;
   created_at: string;
 };
@@ -29,17 +66,89 @@ export type ChallengeRequest = {
   duration_seconds: number;
 };
 
+export type PhotoChallengeRequest = {
+  // Each photo is a JPEG picture written as base64 text
+  photos: string[];
+  duration_seconds: number;
+};
+
+// One of the host's connections, and where their invitation stands
+export type Invitable = {
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  state: "none" | "invited" | "joined" | "declined";
+  online: boolean;
+};
+
+// An invitation waiting for your answer
+export type Invitation = {
+  id: string;
+  title: string;
+  host: string;
+  host_name: string;
+  host_avatar_url: string | null;
+  question_count: number;
+  duration_seconds: number;
+};
+
+export type Player = {
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  // How many questions this player has answered so far
+  answered: number;
+};
+
 export type Lobby = {
   title: string;
   join_code: string;
-  // "draft" = waiting in the lobby, "live" = being played, "finished" = time is up
+  // "draft" = waiting in the lobby, "live" = being played, "finished" = it's over
   status: "draft" | "live" | "finished";
   duration_seconds: number;
   question_count: number;
   host: string;
+  host_name: string;
   is_host: boolean;
-  players: string[];
+  // Your own username
+  you: string;
+  players: Player[];
   seconds_left: number | null;
+  // The host's connections. Empty for everyone else.
+  invitable: Invitable[];
+};
+
+// What the browser needs to join a voice room
+export type VoicePass = {
+  url: string;
+  token: string;
+};
+
+export type GameQuestion = {
+  id: string;
+  text: string;
+  options: string[];
+  // What you picked, or null if you haven't answered yet
+  your_answer: number | null;
+  // The right answer. Stays null until the challenge is finished.
+  correct_index: number | null;
+};
+
+export type RankRow = {
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  score: number;
+  correct: number;
+  answered: number;
+};
+
+export type GameState = {
+  status: "live" | "finished";
+  seconds_left: number;
+  questions: GameQuestion[];
+  // Empty until the challenge is finished
+  ranking: RankRow[];
 };
 
 export class ApiError extends Error {
@@ -53,8 +162,10 @@ export class ApiError extends Error {
 }
 
 type ApiOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
+  // Lets the request finish even if the page is closing (for saving work at the last moment)
+  keepalive?: boolean;
 };
 
 function readErrorMessage(data: unknown): string {
@@ -78,9 +189,10 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       credentials: "include",
       headers: hasBody ? { "Content-Type": "application/json" } : undefined,
       body: hasBody ? JSON.stringify(options.body) : undefined,
+      keepalive: options.keepalive,
     });
   } catch {
-    throw new ApiError(0, "Can't reach the server. Check that the API is running.");
+    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
   }
 
   const data: unknown = await response.json().catch(() => null);
@@ -88,4 +200,9 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     throw new ApiError(response.status, readErrorMessage(data));
   }
   return data as T;
+}
+
+// The full address of a profile photo, or null when there isn't one
+export function photoAddress(avatarUrl: string | null | undefined): string | null {
+  return avatarUrl ? `${API_URL}${avatarUrl}` : null;
 }

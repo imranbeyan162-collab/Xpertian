@@ -1,9 +1,10 @@
+// web/app/signup/page.tsx
 import type { Metadata } from "next";
 
 import { AuthForm } from "../../components/auth-form";
 
 export const metadata: Metadata = {
-  title: "Create account | Arena",
+  title: "Create account",
 };
 
 export default function SignupPage() {

@@ -1,32 +1,198 @@
 @import "tailwindcss";
 
-/* Night arena: every colour in the app comes from this list */
+/* Xpertia colours.
+   The page, the text and the lines come as one set. "brand" is the colour of the main button and of what
+   you have picked; "link" is the colour of links. Other colours only appear when they mean something:
+   red = live or almost out of time, green = correct or online, gold = first place.
+   "medal" is the one bright colour, and it only ever marks value: points you win and the AI Lab. */
 @theme {
-  --color-night: #0e1326;
-  --color-panel: #151b33;
-  --color-field: #1a2040;
-  --color-line: #2f3764;
-  --color-line-strong: #6069a8;
-  --color-primary: #6c5ce7;
-  --color-primary-hover: #5b4bd6;
-  --color-accent: #b3adff;
-  --color-focus: #9a91ff;
-  --color-ink: #eeedfe;
-  --color-muted: #a9aecb;
-  --color-gold: #ef9f27;
-  --color-danger: #ffa8a8;
-  --color-danger-bg: #3a1622;
+  --color-paper: #ffffff; /* the page */
+  --color-panel: #ffffff; /* cards, menus and boxes that sit on the page */
+  --color-ink: #000000; /* main text */
+  --color-graphite: #666666; /* second-level text */
+  --color-faint: #9b9b9b; /* hints inside empty boxes */
+  --color-rule: #ececec; /* thin lines between rows */
+  --color-line: #dedede; /* edges of buttons, boxes and cards */
+  --color-line-strong: #b4b4b4; /* those edges when you point at them */
+  --color-mist: #f4f4f4; /* soft fills: chips, your own row, empty photos */
+  --color-brand: #000000;
+  --color-brand-hover: #2b2b2b;
+  --color-on-brand: #ffffff;
+  --color-link: #000000;
+  --color-live: #d42a1f;
+  --color-good: #0f7b37;
+  --color-online: #16a34a;
+  --color-gold: #a16207;
+  --color-medal: #f5b301; /* a fill, never text on white: black text sits on it */
+  --color-on-medal: #000000;
+  --color-alert: #b42318;
+  --color-alert-bg: #fef0ef;
+
+  /* Soft backgrounds for people's initials in the pictures of the product */
+  --color-tint-sand: #efe6d6;
+  --color-tint-sky: #dde7f2;
+  --color-tint-rose: #f3e0dd;
+  --color-tint-sage: #e0eadc;
+  --color-tint-lilac: #e6e2f1;
+  --color-on-tint: #000000;
+
+  --shadow-lift: 0 30px 60px -30px rgb(0 0 0 / 0.22);
+  --shadow-menu: 0 16px 40px -12px rgb(0 0 0 / 0.18);
+
+  --animate-enter: enter 0.35s ease-out both;
+  --animate-working: working 1.4s ease-in-out infinite;
+  /* Someone arriving: a small pop into place */
+  --animate-arrive: arrive 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* A row settling into a list */
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade: fade 0.3s ease-out both;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes working {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.9);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* The condensed scoreboard font, only for numbers that matter: the clock, places and points */
+  --font-display: var(--font-heros-cn), "Arial Narrow", "Helvetica Neue", ui-sans-serif, sans-serif;
+}
+
+/* Room for the phone's notch and home bar when installed as an app */
+@utility safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+/* What "contrast" panels look like: black panels on the white page */
+:root {
+  --scheme: light;
+  --contrast-paper: #000000;
+  --contrast-panel: #0a0a0a;
+  --contrast-ink: #ffffff;
+  --contrast-graphite: #a3a3a3;
+  --contrast-faint: #737373;
+  --contrast-rule: #262626;
+  --contrast-line: #3a3a3a;
+  --contrast-line-strong: #5c5c5c;
+  --contrast-mist: #1a1a1a;
+  --contrast-brand: #ffffff;
+  --contrast-brand-hover: #e6e6e6;
+  --contrast-on-brand: #000000;
+  --contrast-link: #ffffff;
+  --contrast-gold: #e3b341; /* brighter, so it still reads well on black */
+}
+
+/* A panel in the contrast colours. Everything inside it follows automatically. */
+@utility contrast {
+  --color-paper: var(--contrast-paper);
+  --color-panel: var(--contrast-panel);
+  --color-ink: var(--contrast-ink);
+  --color-graphite: var(--contrast-graphite);
+  --color-faint: var(--contrast-faint);
+  --color-rule: var(--contrast-rule);
+  --color-line: var(--contrast-line);
+  --color-line-strong: var(--contrast-line-strong);
+  --color-mist: var(--contrast-mist);
+  --color-brand: var(--contrast-brand);
+  --color-brand-hover: var(--contrast-brand-hover);
+  --color-on-brand: var(--contrast-on-brand);
+  --color-link: var(--contrast-link);
+  --color-gold: var(--contrast-gold);
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* For bars that stick to the top of the screen while you scroll */
+@utility top-safe {
+  top: env(safe-area-inset-top);
+}
+/* A soft round light, for the black panel on the sign-in page */
+@utility glow {
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.09), transparent);
+}
+
+/* The small gap between a focused control and its ring matches the black page (Tailwind's default is white) */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    --tw-ring-offset-color: var(--color-paper);
+  }
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: var(--scheme);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Links to parts of the same page glide there, unless motion is turned down */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
-  @apply bg-night font-sans text-ink;
+  @apply bg-paper font-sans text-ink antialiased;
+}
+
+::selection {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+/* People who turn off motion in their settings get a calm page */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
