@@ -351,7 +351,7 @@ export function ChallengeForm() {
                   className="w-full resize-none border-0 border-b-2 border-line bg-transparent px-0 pb-3 pt-1 text-2xl font-medium text-ink outline-none transition-colors placeholder:text-faint hover:border-line-strong focus:border-brand disabled:opacity-60 sm:text-3xl"
                 />
                 <p id="topic-hint" className="text-sm text-graphite">
-                  Write in any language. The questions will be in the same language.
+                  A few words are enough. The questions will be in English.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {EXAMPLES.map((example) => (

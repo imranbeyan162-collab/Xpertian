@@ -67,8 +67,7 @@ export const LABEL = "text-sm font-medium text-ink";
 export const ALERT = "rounded-xl border border-alert/25 bg-alert-bg px-4 py-3 text-sm text-alert";
 
 // Headlines: clean, tight and bright.
-// Right-to-left text, like Arabic, gets more line height for its marks above and below, and normal spacing.
-const HEADLINE_TYPE = "font-sans font-semibold leading-[1.04] tracking-[-0.04em] rtl:leading-[1.2] rtl:tracking-normal";
+const HEADLINE_TYPE = "font-sans font-semibold leading-[1.04] tracking-[-0.04em]";
 export const HEADLINE = `${HEADLINE_TYPE} text-ink`;
 
 // Numbers that matter (the clock, places and points) in the condensed scoreboard font

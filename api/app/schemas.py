@@ -131,7 +131,7 @@ class ConnectionsOut(BaseModel):
 # ---------- Challenges ----------
 
 # Text with the spaces at both ends removed, and a size limit
-# At least 2 characters, so short topics in any language work, like "AI" or "数学"
+# At least 2 characters, so short topics work, like "AI"
 TopicText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
 
 

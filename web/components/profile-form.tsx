@@ -13,11 +13,11 @@ import { FieldSection } from "./field-section";
 
 const MAX_INTERESTS = 10;
 
-// "Maths, coding ,  maths" -> ["Maths", "coding"]. Chinese, Japanese and Arabic commas work too.
+// "Maths, coding ,  maths" -> ["Maths", "coding"]
 function splitInterests(text: string): string[] {
   const seen = new Set<string>();
   const interests: string[] = [];
-  for (const part of text.split(/[,，、،;]/)) {
+  for (const part of text.split(/[,;]/)) {
     const interest = part.trim();
     if (interest && !seen.has(interest.toLowerCase())) {
       seen.add(interest.toLowerCase());

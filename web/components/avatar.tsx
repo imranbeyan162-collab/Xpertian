@@ -28,7 +28,7 @@ function initialsOf(name: string): string {
   // Array.from keeps characters like emoji whole
   const firstOf = (word: string) => Array.from(word)[0] ?? "";
   const first = firstOf(words[0]);
-  // Writing without capital letters, like Chinese or Arabic, shows just the first character
+  // Names in alphabets without capital letters show just the first character
   const hasCapitals = first.toUpperCase() !== first.toLowerCase();
   if (words.length === 1 || !hasCapitals) return first.toUpperCase();
   return (first + firstOf(words[words.length - 1])).toUpperCase();

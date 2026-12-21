@@ -83,7 +83,7 @@ export function Landing() {
               </a>
             </div>
             <p className="mt-10 max-w-[33rem] text-sm leading-relaxed text-graphite">
-              Free to play, in the language you think in. Programming opens next, then physics.
+              Free to play. Programming opens next, then physics.
             </p>
           </div>
 

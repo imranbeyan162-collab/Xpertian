@@ -114,7 +114,6 @@ export function Game({ code, players, questionCount, you }: GameProps) {
           <p className="text-sm text-graphite">
             Question {currentIndex + 1} of {questions.length}
           </p>
-          {/* The question and its answers follow the question's own writing direction, so Arabic reads right to left */}
           <div dir="auto">
             <h2 className="mt-3 text-balance text-2xl font-semibold leading-snug text-ink sm:text-[28px]">{current.text}</h2>
 

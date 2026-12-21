@@ -18,20 +18,6 @@ const OPTIONS = ["6", "7", "9", "11"];
 const ANSWER = 1;
 const LETTERS = ["A", "B", "C", "D"];
 
-// The maths reads left to right in every language. The marks around it keep it in one piece inside Arabic.
-const maths = (text: string) => `\u2066${text}\u2069`;
-const GIVEN = maths("x + 1/x = 3");
-const ASKED = maths("x² + 1/x²");
-
-// The same question in a few of the languages people play in
-const LANGUAGES = [
-  { code: "en", name: "English", text: `If ${GIVEN}, what is ${ASKED}?` },
-  { code: "am", name: "አማርኛ", text: `${GIVEN} ከሆነ፣ ${ASKED} ስንት ነው?` },
-  { code: "ar", name: "العربية", text: `إذا كان ${GIVEN}، فما قيمة ${ASKED}؟` },
-  { code: "hi", name: "हिन्दी", text: `यदि ${GIVEN} है, तो ${ASKED} का मान क्या है?` },
-  { code: "sw", name: "Kiswahili", text: `Ikiwa ${GIVEN}, ${ASKED} ni ngapi?` },
-];
-
 type Player = { name: string; short: string; tint: Tint; you: boolean; right: boolean; at: number | null };
 
 // The other four players: how many seconds they take, and whether they get it right
@@ -59,7 +45,6 @@ type Phase = "ready" | "playing" | "finishing" | "done";
 
 export function HeroChallenge() {
   const [phase, setPhase] = useState<Phase>("ready");
-  const [language, setLanguage] = useState(0);
   const [startedAt, setStartedAt] = useState(0);
   const [now, setNow] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -141,7 +126,6 @@ export function HeroChallenge() {
   const secondsLeft = phase === "ready" ? SECONDS : Math.max(0, Math.ceil(SECONDS - elapsed));
   const share = phase === "ready" ? 100 : Math.max(0, ((SECONDS - elapsed) / SECONDS) * 100);
   const hurry = phase === "playing" && secondsLeft <= 3;
-  const question = LANGUAGES[language];
 
   // Whether a rival has answered yet, as far as the screen shows
   function hasAnswered(rival: Player): boolean {
@@ -199,33 +183,10 @@ export function HeroChallenge() {
       <div className="flex min-h-[25rem] flex-col px-5 pb-6 pt-5 sm:px-7 sm:pb-7">
         {phase !== "done" ? (
           <>
-            <div role="group" aria-label="Language of the question" className="-mx-1 flex flex-wrap gap-1.5">
-              {LANGUAGES.map((item, index) => (
-                <button
-                  key={item.code}
-                  type="button"
-                  lang={item.code}
-                  aria-pressed={index === language}
-                  onClick={() => setLanguage(index)}
-                  className={`h-8 rounded-full px-3 text-[13px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
-                    index === language ? "bg-ink text-paper" : "text-graphite hover:bg-mist hover:text-ink"
-                  }`}
-                >
-                  {item.name}
-                </button>
-              ))}
-            </div>
-
-            <p
-              lang={question.code}
-              dir={question.code === "ar" ? "rtl" : "ltr"}
-              aria-live="polite"
-              className="mt-5 min-h-[3.75rem] text-[22px] font-semibold leading-snug text-ink"
-            >
-              {/* A new language fades in. The line around it stays, so screen readers read out the change. */}
-              <span key={question.code} className="block animate-fade">
-                {question.text}
-              </span>
+            <p className="min-h-[3.75rem] text-[22px] font-semibold leading-snug text-ink">
+              {/* Each formula stays on one line */}
+              If <span className="whitespace-nowrap">x + 1/x = 3</span>, what is{" "}
+              <span className="whitespace-nowrap">x² + 1/x²?</span>
             </p>
 
             {phase === "ready" ? (

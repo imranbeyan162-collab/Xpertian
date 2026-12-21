@@ -51,3 +51,16 @@ test("the website doesn't promise paid work we don't have", () => {
     }
   }
 });
+
+test("the website is in English only", () => {
+  // Letters from other alphabets. Names people type are data, so they never appear in these files.
+  const otherLetters = /(?=\p{L})[^\p{Script=Latin}\p{Script=Common}\p{Script=Greek}]/u;
+  for (const folder of ["app", "components", "lib", "public"]) {
+    for (const file of readdirSync(path.join(WEB, folder), { recursive: true })) {
+      if (/\.(tsx?|css|webmanifest)$/.test(file)) {
+        assert.doesNotMatch(read(folder, file), otherLetters, `${folder}/${file}`);
+        assert.doesNotMatch(read(folder, file), /(any|your own|the same|the) language/i, `${folder}/${file}`);
+      }
+    }
+  }
+});
