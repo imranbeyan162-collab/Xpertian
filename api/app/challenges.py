@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai import AIError, GeneratedQuestion, generate_quiz, generate_quiz_from_photos, topic_fits_field
 from app.auth import get_current_user
 from app.database import get_db
-from app.fields import FIELDS, field_name
+from app.fields import OPEN_FIELDS, field_name
 from app.models import Challenge, Participant, Question, User
 from app.schemas import ChallengeFromPhotos, ChallengeGenerate, ChallengeSummary
 
@@ -117,7 +117,7 @@ def generate_challenge(
     It counts for the host's field, but only if the AI finds the topic is part of that field."""
     check_daily_limit(db, user)
     owner_id = user.id
-    field = user.field if user.field in FIELDS else ""
+    field = user.field if user.field in OPEN_FIELDS else ""
     # Let go of the database while we wait for the AI, which can take a while
     db.rollback()
 

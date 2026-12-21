@@ -1,0 +1,8 @@
+{
+  "name": "xpertia",
+  "private": true,
+  "description": "Runs every check for the website and the API with one command",
+  "scripts": {
+    "test": "node scripts/check.mjs"
+  }
+}

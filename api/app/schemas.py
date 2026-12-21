@@ -5,25 +5,21 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
-from app.fields import FIELD_CHOICES
+from app.fields import OPEN_FIELDS
 
 # ---------- Fields ----------
 
-# What someone types when their field isn't in our list, like "Architecture"
-FieldOtherText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
-
 
 class FieldChoice(BaseModel):
-    """Picking your field: one of the keys in fields.py, or "other" with what your field is."""
+    """Picking your field: one of the open fields in fields.py."""
 
     field: str = Field(min_length=2, max_length=30, pattern=r"^[a-z]+$")
-    field_other: FieldOtherText = ""
 
     @field_validator("field")
     @classmethod
-    def known_field(cls, field: str) -> str:
-        if field not in FIELD_CHOICES:
-            raise ValueError("Pick one of the fields.")
+    def open_field(cls, field: str) -> str:
+        if field not in OPEN_FIELDS:
+            raise ValueError("That field isn't open yet.")
         return field
 
 
@@ -339,8 +335,6 @@ class MyFieldPoints(BaseModel):
 class MyPointsOut(BaseModel):
     """Your points: in your field now, and in fields you played before. They're never added together."""
 
-    # Points needed in a field to open the AI Lab for it
-    lab_at: int
     # Your field now, like "medicine", or "other". Empty until you pick one.
     field: str
     # Your points in it, 0 if you haven't played yet. None when your field doesn't give points.

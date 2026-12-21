@@ -1,0 +1,6 @@
+# Everything the API needs, plus the tools that test it
+-r requirements.txt
+pytest==9.2.0
+pip-audit==2.10.1
+# A private Postgres that starts with the tests and is deleted afterwards
+pixeltable-pgserver==0.7.2

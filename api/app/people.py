@@ -179,7 +179,6 @@ def change_my_field(
     """Pick or switch your field. Points in every field are kept apart: switching
     never moves or adds them, and switching back finds them where you left them."""
     user.field = data.field
-    user.field_other = data.field_other if data.field == OTHER else ""
     db.commit()
     db.refresh(user)
     return to_profile(user, "self", user)

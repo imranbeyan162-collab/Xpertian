@@ -1,7 +1,7 @@
 # api/app/fields.py
-"""The fields people work in. Each person picks one, and points are counted separately in each."""
+"""The fields people work in. Points are counted separately in each."""
 
-# The fields that give points
+# Every field we know by name. Older accounts may still have one that isn't open.
 FIELDS: dict[str, str] = {
     "software": "Software engineering",
     "data": "Data and AI",
@@ -16,11 +16,12 @@ FIELDS: dict[str, str] = {
     "design": "Design",
 }
 
-# People whose field isn't listed pick this. They play just for fun until we add their field.
-OTHER = "other"
+# The fields people can join and win points in right now. We start with mathematics,
+# then open programming, then physics. The website has the same list in web/lib/fields.ts.
+OPEN_FIELDS = ["math"]
 
-# Everything a person can pick as their field
-FIELD_CHOICES = [*FIELDS, OTHER]
+# Older accounts could pick this when their field wasn't listed
+OTHER = "other"
 
 
 def field_name(key: str) -> str:

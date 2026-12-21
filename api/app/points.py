@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.auth import get_current_user
 from app.clock import clock
 from app.database import get_db
-from app.fields import FIELDS, field_name
+from app.fields import FIELDS, OPEN_FIELDS, field_name
 from app.models import Challenge, FieldScore, Participant, PointsEntry, User
 from app.schemas import FieldOut, MyFieldPoints, MyPointsOut
 
@@ -30,8 +30,6 @@ MAX_PLAYERS = 10
 CLOSE_RANGE = 100
 # The same two people can play this many point challenges together in a day
 DAILY_PAIR_LIMIT = 3
-# Reaching this many points in a field opens the AI Lab for that field
-LAB_AT = 2000
 
 FROM_PHOTO = "Just for fun: it was made from a photo, so whoever made it may know the answers."
 NO_FIELD = "Just for fun: it isn't in a field that gives points."
@@ -103,7 +101,7 @@ def decide(
     player_fields are the players' own fields, and scores their points in the challenge's field."""
     if source == "photo":
         return False, FROM_PHOTO
-    if field not in FIELDS:
+    if field not in OPEN_FIELDS:
         return False, NO_FIELD
     if not fits_field:
         return False, OFF_FIELD.format(field=field_name(field))
@@ -277,8 +275,8 @@ def settle_my_finished(db: Session, user: User) -> None:
 
 @router.get("/fields", response_model=list[FieldOut])
 def fields():
-    """The fields people can play in."""
-    return [FieldOut(key=key, name=name) for key, name in FIELDS.items()]
+    """The fields people can play in right now."""
+    return [FieldOut(key=key, name=field_name(key)) for key in OPEN_FIELDS]
 
 
 @router.get("/me", response_model=MyPointsOut)
@@ -305,7 +303,6 @@ def my_points(
         points_in(key) for key, row in rows.items() if key != user.field and key in FIELDS and row.played > 0
     ]
     return MyPointsOut(
-        lab_at=LAB_AT,
         field=user.field,
         current=points_in(user.field) if user.field in FIELDS else None,
         others=sorted(others, key=lambda field: (-field.points, field.name)),
