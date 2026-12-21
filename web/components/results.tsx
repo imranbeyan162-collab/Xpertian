@@ -8,6 +8,7 @@ import { nameOf, ordinal } from "../lib/format";
 import { ALERT, HEADLINE } from "../lib/styles";
 import { Avatar } from "./avatar";
 import { Icon } from "./icons";
+import { PointsChip } from "./points-chip";
 
 type ResultsProps = {
   code: string;
@@ -17,6 +18,13 @@ type ResultsProps = {
 };
 
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"];
+
+// "You won 15 points in Medicine. You now have 115." and friends
+function pointsSentence(change: number, field: string, total: number): string {
+  if (change > 0) return `You won ${change} points in ${field}. You now have ${total.toLocaleString("en")}.`;
+  if (change < 0) return `You lost ${Math.abs(change)} points in ${field}. You now have ${total.toLocaleString("en")}.`;
+  return `Your points in ${field} stay at ${total.toLocaleString("en")}.`;
+}
 
 export function Results({ code, you, between }: ResultsProps) {
   const [game, setGame] = useState<GameState | null>(null);
@@ -86,6 +94,14 @@ export function Results({ code, you, between }: ResultsProps) {
             </p>
           </>
         )}
+        {game.points_on && yourRow && yourRow.points_change !== null && game.your_total !== null ? (
+          <p className="mt-4 flex flex-wrap items-center gap-3 text-[15px] font-medium text-ink">
+            <PointsChip points={yourRow.points_change} />
+            {pointsSentence(yourRow.points_change, game.field_name, game.your_total)}
+          </p>
+        ) : (
+          game.points_note && <p className="mt-4 text-[15px] text-graphite">{game.points_note}</p>
+        )}
 
         <ol className="mt-8 border-t border-line">
           {game.ranking.map((row, index) => (
@@ -112,10 +128,11 @@ export function Results({ code, you, between }: ResultsProps) {
                   {row.correct} of {total} correct
                 </span>
               </span>
-              <span className="shrink-0 pr-2 text-right">
-                <span className="block font-display text-3xl font-bold leading-none tabular-nums text-ink">{row.score}</span>
-                <span className="block text-xs text-graphite">points</span>
-              </span>
+              {game.points_on && row.points_change !== null && (
+                <span className="shrink-0 pr-2">
+                  <PointsChip points={row.points_change} />
+                </span>
+              )}
             </li>
           ))}
         </ol>

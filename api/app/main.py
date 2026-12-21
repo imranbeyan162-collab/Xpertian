@@ -10,7 +10,7 @@ from app.database import Base, engine, get_db
 from app.invitations import router as invitations_router
 from app.people import router as people_router
 from app.play import router as play_router
-from app.ranked import router as ranked_router
+from app.points import router as points_router
 
 # Create any tables that don't exist yet
 Base.metadata.create_all(bind=engine)
@@ -27,6 +27,14 @@ UPGRADES = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar BYTEA",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS has_avatar BOOLEAN NOT NULL DEFAULT false",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_version INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS field VARCHAR(30) NOT NULL DEFAULT ''",
+    "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS source VARCHAR(20) NOT NULL DEFAULT 'topic'",
+    "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS gives_points BOOLEAN",
+    "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS points_note VARCHAR(200) NOT NULL DEFAULT ''",
+    "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS settled_at TIMESTAMP WITH TIME ZONE",
+    "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS fits_field BOOLEAN NOT NULL DEFAULT true",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS field VARCHAR(30) NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS field_other VARCHAR(60) NOT NULL DEFAULT ''",
 ]
 with engine.begin() as connection:
     for upgrade in UPGRADES:
@@ -48,7 +56,7 @@ app.include_router(challenges_router)
 app.include_router(invitations_router)
 app.include_router(people_router)
 app.include_router(play_router)
-app.include_router(ranked_router)
+app.include_router(points_router)
 
 
 @app.get("/health")

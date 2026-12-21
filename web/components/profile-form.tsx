@@ -9,6 +9,7 @@ import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, INPUT, LABEL } from "../lib/styles
 import { useRequiredUser } from "../lib/use-current-user";
 import { AppHeader } from "./app-header";
 import { AvatarPicker } from "./avatar-picker";
+import { FieldSection } from "./field-section";
 
 const MAX_INTERESTS = 10;
 
@@ -138,6 +139,8 @@ export function ProfileForm() {
                 onChange={setAvatarUrl}
               />
             </section>
+
+            <FieldSection initialField={user.field} initialOther={user.field_other} />
 
             <form
               onSubmit={handleSubmit}

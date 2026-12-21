@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { api, ApiError, type ChallengeSummary, type Connections, type Invitation, type User } from "../lib/api";
+import { api, ApiError, type ChallengeSummary, type Connections, type Invitation, type MyPoints, type User } from "../lib/api";
 import { countQuestions, describeChallenge, firstName, formatTimer, greeting, nameOf } from "../lib/format";
 import { ALERT, BIG_PRIMARY_BUTTON, BIG_SECONDARY_BUTTON, HEADLINE, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../lib/styles";
 import { AppHeader } from "./app-header";
@@ -16,6 +16,81 @@ const PHASE_WORDS: Record<ChallengeSummary["phase"], string> = {
   live: "Live now",
   finished: "Finished",
 };
+
+// Your points in the field you play in now, plus the points kept in fields you played before.
+// Fields never add together.
+function PointsSection({ points }: { points: MyPoints }) {
+  const labAt = points.lab_at.toLocaleString("en");
+  const current = points.current;
+  return (
+    <section aria-labelledby="points-title" className="mt-14">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="points-title" className="text-lg font-semibold text-ink">
+          Your points
+        </h2>
+        <Link href="/profile" className="text-sm font-semibold text-link underline underline-offset-4">
+          Switch field
+        </Link>
+      </div>
+
+      {current ? (
+        <div className="mt-4 border-y border-rule py-4">
+          <div className="flex items-baseline justify-between gap-4">
+            <span className="text-[15px] font-semibold text-ink">{current.name}</span>
+            <span className="font-display text-4xl font-bold leading-none tabular-nums text-ink">
+              {current.points.toLocaleString("en")}
+            </span>
+          </div>
+          <div
+            role="img"
+            aria-label={`${current.points.toLocaleString("en")} of ${labAt} points`}
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-mist"
+          >
+            <div
+              className="h-full rounded-full bg-medal"
+              style={{ width: `${Math.min(100, (current.points / points.lab_at) * 100)}%` }}
+            />
+          </div>
+          <p className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-graphite">
+            <span>
+              {current.played === 0
+                ? "Win challenges in your field to get points."
+                : `${current.played} played, ${current.won} won`}
+            </span>
+            <span>
+              {current.points < points.lab_at
+                ? `${(points.lab_at - current.points).toLocaleString("en")} more to open the AI Lab`
+                : "You've reached the AI Lab. It opens soon."}
+            </span>
+          </p>
+        </div>
+      ) : (
+        <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-graphite">
+          Your field isn&apos;t on our list yet, so you play just for fun for now. Points start once we add it.
+        </p>
+      )}
+
+      {points.others.length > 0 && (
+        <div className="mt-6">
+          <h3 className="text-sm font-semibold text-ink">Kept in your other fields</h3>
+          <ul className="mt-2">
+            {points.others.map((field) => (
+              <li
+                key={field.key}
+                className="flex items-baseline justify-between gap-4 border-b border-rule py-3 text-[15px] text-graphite"
+              >
+                <span>{field.name}</span>
+                <span className="font-display text-xl font-bold tabular-nums text-ink">
+                  {field.points.toLocaleString("en")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
 
 // Your challenges as a list: one line each, with where they stand
 function ChallengeList({ challenges }: { challenges: ChallengeSummary[] }) {
@@ -64,6 +139,7 @@ export function Dashboard({ user }: { user: User }) {
   // Invitations already answered, hidden until the next check confirms it
   const [answered, setAnswered] = useState<string[]>([]);
   const [inviteError, setInviteError] = useState<string | null>(null);
+  const [points, setPoints] = useState<MyPoints | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +156,13 @@ export function Dashboard({ user }: { user: User }) {
       })
       .catch(() => {
         // The main list shows the error message. This list is simply left empty.
+      });
+    api<MyPoints>("/points/me")
+      .then((loaded) => {
+        if (!cancelled) setPoints(loaded);
+      })
+      .catch(() => {
+        // Points are left out if they can't be loaded
       });
     return () => {
       cancelled = true;
@@ -205,6 +288,8 @@ export function Dashboard({ user }: { user: User }) {
                 )}
               </section>
             )}
+
+            {points && <PointsSection points={points} />}
 
             <section aria-labelledby="mine-title" className="mt-14">
               <h2 id="mine-title" className="text-lg font-semibold text-ink">

@@ -7,9 +7,11 @@ import { useEffect, useState, type SyntheticEvent } from "react";
 
 import { api, ApiError, type User } from "../lib/api";
 import { BRAND } from "../lib/brand";
+import { OTHER } from "../lib/fields";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, INPUT, LABEL, TEXT_BUTTON } from "../lib/styles";
 import { useCurrentUser } from "../lib/use-current-user";
 import { AvatarPicker } from "./avatar-picker";
+import { FieldPicker } from "./field-picker";
 import { Face, Frame, PointsChip, type Tint } from "./landing-parts";
 import { Logo } from "./logo";
 
@@ -37,7 +39,7 @@ const COPY = {
 } as const;
 
 // The same rules the API enforces, checked early so people get a quick, clear message
-function findProblem(mode: Mode, email: string, username: string, password: string): string | null {
+function findProblem(mode: Mode, email: string, username: string, password: string, field: string): string | null {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return "Enter a valid email address.";
   }
@@ -54,6 +56,9 @@ function findProblem(mode: Mode, email: string, username: string, password: stri
   }
   if (password.length > 128) {
     return "That password is too long. Use 128 characters or fewer.";
+  }
+  if (mode === "signup" && field === "") {
+    return "Pick your field.";
   }
   return null;
 }
@@ -73,7 +78,7 @@ function BrandPanel() {
     <aside className="contrast relative isolate hidden overflow-hidden border-l border-rule lg:flex lg:flex-col lg:justify-between lg:gap-12 lg:p-14">
       <div aria-hidden="true" className="glow pointer-events-none absolute -top-1/3 left-1/2 -z-10 h-[90%] w-[130%] -translate-x-1/2" />
       <div aria-hidden="true" className="pointer-events-none mx-auto w-full max-w-sm select-none pt-6">
-        <Frame title="Results" aside="General knowledge">
+        <Frame title="Results" aside="Medicine and health">
           <ol className="flex flex-col">
             {SAMPLE_RESULTS.map((row, index) => (
               <li
@@ -191,6 +196,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [field, setField] = useState("");
+  const [fieldOther, setFieldOther] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // After signing up, the new account moves on to the photo step
@@ -213,7 +220,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
     const cleanEmail = email.trim();
     const cleanUsername = username.trim();
-    const problem = findProblem(mode, cleanEmail, cleanUsername, password);
+    const problem = findProblem(mode, cleanEmail, cleanUsername, password, field);
     if (problem) {
       setError(problem);
       return;
@@ -225,7 +232,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
       if (mode === "signup") {
         await api("/auth/register", {
           method: "POST",
-          body: { email: cleanEmail, username: cleanUsername, password },
+          body: {
+            email: cleanEmail,
+            username: cleanUsername,
+            password,
+            field,
+            field_other: field === OTHER ? fieldOther.trim() : "",
+          },
         });
       }
       const user = await api<User>("/auth/login", {
@@ -326,6 +339,19 @@ export function AuthForm({ mode }: { mode: Mode }) {
                     className={`h-12 ${INPUT}`}
                   />
                 </div>
+
+                {mode === "signup" && (
+                  <FieldPicker
+                    field={field}
+                    other={fieldOther}
+                    onField={(picked) => {
+                      setField(picked);
+                      clearError();
+                    }}
+                    onOther={setFieldOther}
+                    hint="You earn points in your field, against people in the same field. You can switch it later in your profile."
+                  />
+                )}
 
                 {error && (
                   <p role="alert" className={ALERT}>

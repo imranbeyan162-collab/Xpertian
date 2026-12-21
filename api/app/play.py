@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session, selectinload
 from app.auth import get_current_user
 from app.clock import clock
 from app.database import get_db
+from app.fields import field_name
 from app.invitations import find_invitation, invitable_for, send_invitation
 from app.models import Answer, Challenge, Participant, User
 from app.people import find_user
+from app.points import check_points, entries_for, points_by_place, settle
 from app.schemas import (
     AnswerIn,
     GameOut,
@@ -72,6 +74,11 @@ def describe(challenge: Challenge, user: User, db: Session) -> LobbyOut:
     """Build the room view of a challenge for one person."""
     current_status, seconds_left = clock(challenge)
     is_host = challenge.owner_id == user.id
+    if current_status == "draft":
+        # Not decided yet: say what would happen if it started now
+        points_on, points_note = check_points(db, challenge)
+    else:
+        points_on, points_note = bool(challenge.gives_points), challenge.points_note
     return LobbyOut(
         title=challenge.title,
         join_code=challenge.join_code,
@@ -94,11 +101,16 @@ def describe(challenge: Challenge, user: User, db: Session) -> LobbyOut:
         seconds_left=seconds_left,
         # Only the host needs the invite list, and only before the start
         invitable=invitable_for(db, challenge) if is_host and current_status == "draft" else [],
+        field_name=field_name(challenge.field),
+        points_on=points_on,
+        points_note=points_note,
+        points_by_place=points_by_place(len(challenge.participants)) if points_on else [],
     )
 
 
-def build_ranking(challenge: Challenge) -> list[RankRow]:
-    """Most correct answers wins. On a tie, whoever finished answering first wins."""
+def build_ranking(challenge: Challenge, changes: dict | None = None) -> list[RankRow]:
+    """Most correct answers wins. On a tie, whoever finished answering first wins.
+    changes says how each player's points moved, by user id, when the challenge gave points."""
     rows = []
     for participant in challenge.participants:
         correct = sum(1 for answer in participant.answers if answer.is_correct)
@@ -114,6 +126,7 @@ def build_ranking(challenge: Challenge) -> list[RankRow]:
             score=correct * POINTS_PER_CORRECT,
             correct=correct,
             answered=len(participant.answers),
+            points_change=changes.get(participant.user_id) if changes else None,
         )
         for correct, _, participant in rows
     ]
@@ -169,6 +182,9 @@ def lobby(
     """See who is in the room. Only people who joined can look."""
     challenge = find_challenge(code, db)
     require_player(challenge, user)
+    if challenge.settled_at is None and clock(challenge)[0] == "finished":
+        settle(db, challenge.id)
+        challenge = find_challenge(code, db)
     return describe(challenge, user, db)
 
 
@@ -206,6 +222,8 @@ def start(
             status_code=status.HTTP_409_CONFLICT, detail="This challenge has already started."
         )
 
+    # Decide now, for good, whether this challenge gives points
+    challenge.gives_points, challenge.points_note = check_points(db, challenge)
     challenge.status = "live"
     challenge.started_at = datetime.now(timezone.utc)
     db.commit()
@@ -253,7 +271,16 @@ def game(
             status_code=status.HTTP_409_CONFLICT, detail="The challenge hasn't started yet."
         )
     finished = current_status == "finished"
+    entries = {}
+    if finished:
+        # Hand out the points (only the first request really does it), then read what happened
+        if challenge.settled_at is None:
+            settle(db, challenge.id)
+            challenge = find_challenge(code, db)
+            participant = require_player(challenge, user)
+        entries = entries_for(db, challenge.id)
     my_answers = {answer.question_id: answer.chosen_index for answer in participant.answers}
+    mine = entries.get(user.id)
 
     return GameOut(
         status=current_status,
@@ -268,7 +295,11 @@ def game(
             )
             for question in challenge.questions
         ],
-        ranking=build_ranking(challenge) if finished else [],
+        ranking=build_ranking(challenge, {key: entry.change for key, entry in entries.items()}) if finished else [],
+        field_name=field_name(challenge.field),
+        points_on=bool(challenge.gives_points),
+        points_note=challenge.points_note,
+        your_total=mine.total if mine is not None else None,
     )
 
 

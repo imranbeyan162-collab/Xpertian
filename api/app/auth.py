@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.fields import OTHER
 from app.models import User
 from app.schemas import UserCreate, UserLogin, UserOut
 from app.security import (
@@ -60,6 +61,8 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
         email=email,
         username=username,
         password_hash=hash_password(data.password),
+        field=data.field,
+        field_other=data.field_other if data.field == OTHER else "",
     )
     db.add(user)
     try:

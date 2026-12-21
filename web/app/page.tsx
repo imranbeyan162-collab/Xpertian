@@ -2,13 +2,14 @@
 "use client";
 
 import { Dashboard } from "../components/dashboard";
+import { FieldStep } from "../components/field-step";
 import { Landing } from "../components/landing";
 import { LogoMark } from "../components/logo";
 import { useCurrentUser } from "../lib/use-current-user";
 
 // The front door: the landing page for visitors, your dashboard once you're logged in
 export default function HomePage() {
-  const [user] = useCurrentUser();
+  const [user, setUser] = useCurrentUser();
 
   if (user === "loading") {
     return (
@@ -19,5 +20,12 @@ export default function HomePage() {
     );
   }
 
-  return user === null ? <Landing /> : <Dashboard user={user} />;
+  if (user === null) {
+    return <Landing />;
+  }
+  // Accounts made before fields existed pick one first
+  if (user.field === "") {
+    return <FieldStep user={user} onDone={setUser} />;
+  }
+  return <Dashboard user={user} />;
 }

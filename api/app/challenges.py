@@ -9,9 +9,10 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.ai import AIError, GeneratedQuestion, generate_quiz, generate_quiz_from_photos
+from app.ai import AIError, GeneratedQuestion, generate_quiz, generate_quiz_from_photos, topic_fits_field
 from app.auth import get_current_user
 from app.database import get_db
+from app.fields import FIELDS, field_name
 from app.models import Challenge, Participant, Question, User
 from app.schemas import ChallengeFromPhotos, ChallengeGenerate, ChallengeSummary
 
@@ -54,6 +55,9 @@ def save_challenge(
     title: str,
     duration_seconds: int,
     questions: list[GeneratedQuestion],
+    field: str = "",
+    source: str = "topic",
+    fits_field: bool = True,
 ) -> Challenge:
     # Try a few times in case the random join code is already used
     for _ in range(5):
@@ -62,6 +66,9 @@ def save_challenge(
             title=title,
             duration_seconds=duration_seconds,
             join_code=new_join_code(),
+            field=field,
+            source=source,
+            fits_field=fits_field,
             questions=[
                 Question(
                     position=position,
@@ -106,18 +113,25 @@ def generate_challenge(
     db: Session = Depends(get_db),
 ):
     """Have the AI write a challenge about a topic. You must be logged in.
-    The answers are saved on the server and are not sent back."""
+    The answers are saved on the server and are not sent back.
+    It counts for the host's field, but only if the AI finds the topic is part of that field."""
     check_daily_limit(db, user)
     owner_id = user.id
+    field = user.field if user.field in FIELDS else ""
     # Let go of the database while we wait for the AI, which can take a while
     db.rollback()
 
     try:
-        title, questions = generate_quiz(data.topic, data.question_count, data.difficulty)
+        fits = topic_fits_field(data.topic, field_name(field)) if field else False
+        title, questions = generate_quiz(
+            data.topic, data.question_count, data.difficulty, field_name(field) if fits else ""
+        )
     except AIError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from None
 
-    return save_challenge(db, owner_id, title, data.duration_seconds, questions)
+    return save_challenge(
+        db, owner_id, title, data.duration_seconds, questions, field=field, source="topic", fits_field=fits
+    )
 
 
 @router.post("/from-photos", response_model=ChallengeSummary, status_code=status.HTTP_201_CREATED)
@@ -140,7 +154,8 @@ def challenge_from_photos(
     except AIError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from None
 
-    return save_challenge(db, owner_id, title, data.duration_seconds, questions)
+    # Whoever took the photo may know the answers, so photo challenges never give points
+    return save_challenge(db, owner_id, title, data.duration_seconds, questions, source="photo")
 
 
 @router.get("/mine", response_model=list[ChallengeSummary])

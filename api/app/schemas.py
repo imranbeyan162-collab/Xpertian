@@ -5,10 +5,32 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
+from app.fields import FIELD_CHOICES
+
+# ---------- Fields ----------
+
+# What someone types when their field isn't in our list, like "Architecture"
+FieldOtherText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
+
+
+class FieldChoice(BaseModel):
+    """Picking your field: one of the keys in fields.py, or "other" with what your field is."""
+
+    field: str = Field(min_length=2, max_length=30, pattern=r"^[a-z]+$")
+    field_other: FieldOtherText = ""
+
+    @field_validator("field")
+    @classmethod
+    def known_field(cls, field: str) -> str:
+        if field not in FIELD_CHOICES:
+            raise ValueError("Pick one of the fields.")
+        return field
+
+
 # ---------- Accounts ----------
 
 
-class UserCreate(BaseModel):
+class UserCreate(FieldChoice):
     """What a person must send us to sign up. Anything else is rejected."""
 
     email: EmailStr
@@ -34,6 +56,9 @@ class UserOut(BaseModel):
     display_name: str
     # Where to load the profile photo from, or empty if there is none
     avatar_url: str | None = None
+    # Your field, like "medicine", or "other". Empty until you pick one.
+    field: str = ""
+    field_other: str = ""
     created_at: datetime
 
 
@@ -87,6 +112,9 @@ class ProfileOut(BaseModel):
     headline: str
     bio: str
     interests: list[str]
+    # Their field, like "medicine", and its name, like "Medicine and health"
+    field: str
+    field_name: str
     # How this person relates to whoever is asking:
     # "self", "none", "connected", "request_sent" or "request_received"
     relation: str
@@ -145,6 +173,8 @@ class ChallengeSummary(BaseModel):
     # "waiting" before the start, "live" while it runs, "finished" after
     phase: str
     question_count: int
+    # The field it counts for, or empty for a challenge made from a photo
+    field: str = ""
     created_at: datetime
 
 
@@ -222,6 +252,14 @@ class LobbyOut(BaseModel):
     seconds_left: int | None
     # The host's connections, so they can invite them. Empty for everyone else.
     invitable: list[InvitableOut]
+    # The field it counts for, in words, like "Medicine". Empty when there is none.
+    field_name: str
+    # Whether it gives points: before the start, if it started now; after the start, for good
+    points_on: bool
+    # Why it's just for fun, when it is
+    points_note: str
+    # What each place wins or loses with the players in the room now. Empty when it's just for fun.
+    points_by_place: list[int]
 
 
 class VoicePass(BaseModel):
@@ -259,6 +297,8 @@ class RankRow(BaseModel):
     score: int
     correct: int
     answered: int
+    # How this challenge changed their points. Empty when it was just for fun.
+    points_change: int | None = None
 
 
 class GameOut(BaseModel):
@@ -269,3 +309,41 @@ class GameOut(BaseModel):
     questions: list[GameQuestion]
     # Empty until the challenge is finished
     ranking: list[RankRow]
+    field_name: str = ""
+    points_on: bool = False
+    points_note: str = ""
+    # Your points in this field after the challenge. Only set once points were given.
+    your_total: int | None = None
+
+
+# ---------- Points ----------
+
+
+class FieldOut(BaseModel):
+    """A field people can play in."""
+
+    key: str
+    name: str
+
+
+class MyFieldPoints(BaseModel):
+    """Your points in one field."""
+
+    key: str
+    name: str
+    points: int
+    played: int
+    won: int
+
+
+class MyPointsOut(BaseModel):
+    """Your points: in your field now, and in fields you played before. They're never added together."""
+
+    # Points needed in a field to open the AI Lab for it
+    lab_at: int
+    # Your field now, like "medicine", or "other". Empty until you pick one.
+    field: str
+    # Your points in it, 0 if you haven't played yet. None when your field doesn't give points.
+    current: MyFieldPoints | None
+    # Points you kept in other fields you played before, most first
+    others: list[MyFieldPoints]

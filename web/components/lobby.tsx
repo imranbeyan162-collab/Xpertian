@@ -7,13 +7,32 @@ import { useEffect, useState } from "react";
 
 import { api, ApiError, type Lobby as LobbyState } from "../lib/api";
 import { BRAND } from "../lib/brand";
-import { describeChallenge, formatClock, nameOf } from "../lib/format";
+import { describeChallenge, formatClock, nameOf, ordinal } from "../lib/format";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, SMALL_BUTTON, SMALL_PRIMARY_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { Avatar } from "./avatar";
 import { Game } from "./game";
 import { Logo } from "./logo";
+import { PointsChip } from "./points-chip";
 import { Results } from "./results";
 import { Voice } from "./voice";
+
+// What each place wins or loses, or why this one is just for fun
+function PointsLine({ lobby }: { lobby: LobbyState }) {
+  if (!lobby.points_on) {
+    return lobby.points_note ? <p className="mt-3 text-sm text-graphite">{lobby.points_note}</p> : null;
+  }
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-graphite">
+      <span className="font-medium text-ink">Points in {lobby.field_name}</span>
+      {lobby.points_by_place.map((points, index) => (
+        <span key={index} className="inline-flex items-center gap-1.5">
+          {ordinal(index + 1)}
+          <PointsChip points={points} size="sm" />
+        </span>
+      ))}
+    </div>
+  );
+}
 
 // How often we ask the API "has anything changed?"
 const REFRESH_EVERY_MS = 2000;
@@ -181,6 +200,7 @@ export function Lobby() {
             <p className="mt-4 text-[15px] text-graphite">
               {describeChallenge(lobby.question_count, lobby.duration_seconds)}. Hosted by <bdi>{hostName}</bdi>.
             </p>
+            {!finished && <PointsLine lobby={lobby} />}
 
             {waiting && lobby.is_host && (
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">

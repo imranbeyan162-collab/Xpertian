@@ -168,7 +168,7 @@ export function HeroChallenge() {
             )}
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-graphite">
-            <span>General knowledge</span>
+            <span>Science</span>
             <span>5 players</span>
             <span className="inline-flex items-center gap-1.5">
               <PointsChip points={POINTS[0]} size="sm" />

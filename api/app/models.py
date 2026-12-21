@@ -23,6 +23,10 @@ class User(Base):
     headline: Mapped[str] = mapped_column(String(120), default="", server_default="")
     bio: Mapped[str] = mapped_column(String(500), default="", server_default="")
     interests: Mapped[list[str]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
+    # The field this person plays in, like "medicine" (see fields.py). Empty until they pick one.
+    field: Mapped[str] = mapped_column(String(30), default="", server_default="")
+    # What they typed when their field isn't in our list, so we know which fields to add
+    field_other: Mapped[str] = mapped_column(String(60), default="", server_default="")
     # The profile photo: a small square JPEG picture.
     # "deferred" means it is only loaded when someone actually asks for the picture.
     avatar: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
@@ -83,6 +87,19 @@ class Challenge(Base):
     status: Mapped[str] = mapped_column(String(20), default="draft")
     # The moment the host pressed Start. Empty until then.
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The field it counts for: the host's field when it was made, like "medicine".
+    # Empty when the host had no field that gives points.
+    field: Mapped[str] = mapped_column(String(30), default="", server_default="")
+    # Whether the AI found the topic is part of that field. A football quiz made by a doctor isn't.
+    fits_field: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    # How it was made: "topic" (the AI wrote it) or "photo" (read off someone's paper)
+    source: Mapped[str] = mapped_column(String(20), default="topic", server_default="topic")
+    # Decided when the host presses Start: whether this challenge gives points
+    gives_points: Mapped[bool | None] = mapped_column(nullable=True)
+    # Why it's just for fun, when it is
+    points_note: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # When the points were handed out. Empty until then, and set exactly once.
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -204,3 +221,49 @@ class Invitation(Base):
 
     challenge: Mapped["Challenge"] = relationship()
     inviter: Mapped["User"] = relationship(foreign_keys=[inviter_id])
+
+
+class FieldScore(Base):
+    """One row = one person's points in one field, like Medicine."""
+
+    __tablename__ = "field_scores"
+    # One row per person per field
+    __table_args__ = (UniqueConstraint("user_id", "field"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    field: Mapped[str] = mapped_column(String(30))
+    points: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    # Challenges that gave points, and how many of them this person won
+    played: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    won: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PointsEntry(Base):
+    """One row = what one challenge did to one person's points. Written once, never changed."""
+
+    __tablename__ = "points_entries"
+    # A challenge changes each person's points only once
+    __table_args__ = (UniqueConstraint("challenge_id", "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    challenge_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("challenges.id", ondelete="CASCADE"), index=True
+    )
+    field: Mapped[str] = mapped_column(String(30))
+    place: Mapped[int]
+    players: Mapped[int]
+    # How much this person's points went up or down, and where they ended
+    change: Mapped[int]
+    total: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )

@@ -79,6 +79,11 @@ export function Person() {
                     @{person.username}
                     {person.online && <span className="text-good">, online now</span>}
                   </p>
+                  {person.field_name && (
+                    <p dir="auto" className="mt-1 truncate text-[15px] font-medium text-ink">
+                      {person.field_name}
+                    </p>
+                  )}
                 </div>
               </div>
               <ConnectButtons person={person} onChanged={setPerson} />

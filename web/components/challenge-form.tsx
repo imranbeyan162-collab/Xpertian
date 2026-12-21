@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type Syn
 
 import { api, ApiError, type ChallengeRequest, type Difficulty, type PhotoChallengeRequest } from "../lib/api";
 import { BRAND } from "../lib/brand";
+import { fieldName, OTHER } from "../lib/fields";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, LABEL, TEXT_BUTTON } from "../lib/styles";
 import { useCurrentUser } from "../lib/use-current-user";
 import { Icon } from "./icons";
@@ -113,6 +114,31 @@ function ChoiceGroup<T extends string | number>({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+// Where this challenge's points go: the host's own field, when the topic is part of it
+function FieldNote({ field }: { field: string }) {
+  const name = fieldName(field);
+  return (
+    <p className="rounded-xl bg-mist px-4 py-3 text-sm leading-relaxed text-ink">
+      {name ? (
+        <>
+          Points count in <span className="font-semibold">{name}</span> when the AI finds the topic is part of it. Other
+          topics are just for fun.
+        </>
+      ) : field === OTHER ? (
+        "Your field isn't on our list yet, so your challenges are just for fun for now."
+      ) : (
+        <>
+          Your challenges are just for fun until you{" "}
+          <Link href="/profile" className="font-semibold text-link underline underline-offset-4">
+            pick your field
+          </Link>
+          .
+        </>
+      )}
+    </p>
   );
 }
 
@@ -348,6 +374,8 @@ export function ChallengeForm() {
                 </div>
               </div>
 
+              <FieldNote field={user.field} />
+
               <ChoiceGroup
                 legend="Questions"
                 name="count"
@@ -374,6 +402,10 @@ export function ChallengeForm() {
                 <p className={LABEL}>Photos of the test or worksheet</p>
                 <p className="-mt-1 text-sm leading-relaxed text-graphite">
                   The AI reads the questions and works out the answers. Use a sharp, well-lit photo.
+                </p>
+                <p className="rounded-xl bg-mist px-4 py-3 text-sm leading-relaxed text-ink">
+                  Photo challenges are just for fun and give no points, because whoever took the photo may already
+                  know the answers.
                 </p>
 
                 {photos.length > 0 && (

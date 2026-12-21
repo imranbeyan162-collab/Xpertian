@@ -140,12 +140,12 @@ function LibraryScreen() {
     { title: "Center a div, three ways", field: "Software", time: "15 min" },
     { title: "Chest pain: the first hour", field: "Medicine", time: "10 min" },
     { title: "Contract basics", field: "Law", time: "8 min" },
-    { title: "World Cup finals", field: "Football", time: "5 min" },
+    { title: "Contrast that passes", field: "Design", time: "5 min" },
   ];
   return (
     <Frame title="Ready-made challenges" aside="By the Xpertia team">
       <div className="flex flex-wrap gap-1.5">
-        {["All fields", "Software", "Medicine", "Law", "Football"].map((field, index) => (
+        {["All fields", "Software", "Medicine", "Law", "Design"].map((field, index) => (
           <span
             key={field}
             className={`inline-flex h-7 items-center rounded-full px-3 text-xs font-medium ${
@@ -201,7 +201,7 @@ const MODES: Mode[] = [
     key: "library",
     tab: "Ready-made challenges",
     text: "Pick a challenge our team wrote and checked, or write your own. The AI judge scores every answer the same way.",
-    picture: "A list of ready-made challenges in software, medicine, law and football.",
+    picture: "A list of ready-made challenges in software, medicine, law and design.",
     screen: LibraryScreen,
   },
 ];

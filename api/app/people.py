@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.database import get_db
+from app.fields import OTHER, field_name
 from app.models import Connection, User
-from app.schemas import AvatarIn, ConnectionsOut, ProfileOut, ProfileUpdate
+from app.schemas import AvatarIn, ConnectionsOut, FieldChoice, ProfileOut, ProfileUpdate
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -113,6 +114,13 @@ def shared_interests(me: User, other: User) -> list[str]:
     return [interest for interest in (other.interests or []) if interest.lower() in mine]
 
 
+def field_name_of(user: User) -> str:
+    """The name of someone's field, like "Medicine and health". For "other", what they typed."""
+    if user.field == OTHER:
+        return user.field_other or "Other"
+    return field_name(user.field)
+
+
 def to_profile(user: User, relation: str, me: User) -> ProfileOut:
     """Describe one person for whoever is asking (me)."""
     return ProfileOut(
@@ -122,6 +130,8 @@ def to_profile(user: User, relation: str, me: User) -> ProfileOut:
         headline=user.headline,
         bio=user.bio,
         interests=list(user.interests or []),
+        field=user.field,
+        field_name=field_name_of(user),
         relation=relation,
         # Strangers can't see whether you're online. Only connections can.
         online=relation in ("self", "connected") and is_online(user),
@@ -155,6 +165,21 @@ def update_my_profile(
     user.headline = data.headline
     user.bio = data.bio
     user.interests = data.interests
+    db.commit()
+    db.refresh(user)
+    return to_profile(user, "self", user)
+
+
+@router.put("/me/field", response_model=ProfileOut)
+def change_my_field(
+    data: FieldChoice,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Pick or switch your field. Points in every field are kept apart: switching
+    never moves or adds them, and switching back finds them where you left them."""
+    user.field = data.field
+    user.field_other = data.field_other if data.field == OTHER else ""
     db.commit()
     db.refresh(user)
     return to_profile(user, "self", user)

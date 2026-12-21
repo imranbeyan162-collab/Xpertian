@@ -85,7 +85,7 @@ export function Landing() {
               </a>
             </div>
             <p className="mt-10 max-w-[33rem] text-sm leading-relaxed text-graphite">
-              Free to play. Software, medicine, law, football and more, in the language you think in.
+              Free to play. Software, medicine, law, design and more, in the language you think in.
             </p>
           </div>
 
@@ -116,9 +116,10 @@ export function Landing() {
               </p>
               <dl className="mt-12 grid max-w-md gap-7">
                 <div className="border-t border-rule pt-4">
-                  <dt className="text-[15px] font-semibold text-ink">Scored per field</dt>
+                  <dt className="text-[15px] font-semibold text-ink">Scored in your field</dt>
                   <dd className="mt-1 text-[15px] leading-relaxed text-graphite">
-                    Medicine and football count separately, so you can be strong in one and new in another.
+                    Doctors compete with doctors, engineers with engineers. Switch fields later and each keeps its own
+                    points.
                   </dd>
                 </div>
                 <div className="border-t border-rule pt-4">

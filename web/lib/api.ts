@@ -10,7 +10,17 @@ export type User = {
   display_name: string;
   // Where the profile photo lives, or null if there is none
   avatar_url: string | null;
+  // Your field, like "medicine", or "other". Empty until you pick one.
+  field: string;
+  // What you typed when your field isn't listed
+  field_other: string;
   created_at: string;
+};
+
+// Picking or switching your field
+export type FieldChoice = {
+  field: string;
+  field_other: string;
 };
 
 // How another person relates to you
@@ -23,6 +33,9 @@ export type Profile = {
   headline: string;
   bio: string;
   interests: string[];
+  // Their field, like "medicine", and its name, like "Medicine and health"
+  field: string;
+  field_name: string;
   relation: Relation;
   // True when they are using the app right now. Only shown for your connections.
   online: boolean;
@@ -54,6 +67,8 @@ export type ChallengeSummary = {
   // "waiting" before the start, "live" while it runs, "finished" after
   phase: "waiting" | "live" | "finished";
   question_count: number;
+  // The field it counts for, or empty for a challenge made from a photo
+  field: string;
   created_at: string;
 };
 
@@ -116,6 +131,14 @@ export type Lobby = {
   seconds_left: number | null;
   // The host's connections. Empty for everyone else.
   invitable: Invitable[];
+  // The field in words, like "Medicine". Empty when there is none.
+  field_name: string;
+  // Whether it gives points: before the start, if it started now; after the start, for good
+  points_on: boolean;
+  // Why it's just for fun, when it is
+  points_note: string;
+  // What each place wins or loses with the players in the room now
+  points_by_place: number[];
 };
 
 // What the browser needs to join a voice room
@@ -141,6 +164,8 @@ export type RankRow = {
   score: number;
   correct: number;
   answered: number;
+  // How this challenge changed their points, or null when it was just for fun
+  points_change: number | null;
 };
 
 export type GameState = {
@@ -149,6 +174,31 @@ export type GameState = {
   questions: GameQuestion[];
   // Empty until the challenge is finished
   ranking: RankRow[];
+  field_name: string;
+  points_on: boolean;
+  points_note: string;
+  // Your points in this field after the challenge, once points were given
+  your_total: number | null;
+};
+
+// Your points in one field
+export type FieldPoints = {
+  key: string;
+  name: string;
+  points: number;
+  played: number;
+  won: number;
+};
+
+export type MyPoints = {
+  // Points needed in a field to open the AI Lab for it
+  lab_at: number;
+  // Your field now, like "medicine", or "other". Empty until you pick one.
+  field: string;
+  // Your points in it, 0 if you haven't played yet. Null when your field doesn't give points.
+  current: FieldPoints | null;
+  // Points you kept in other fields you played before. Never added together.
+  others: FieldPoints[];
 };
 
 export class ApiError extends Error {
