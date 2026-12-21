@@ -12,8 +12,8 @@ from app.points import DAILY_PAIR_LIMIT, busiest_pair, decide, points_by_place, 
 TABLE = json.loads((Path(__file__).parents[2] / "shared" / "points-table.json").read_text(encoding="utf-8"))
 
 
-def check(source="topic", field="math", fits=True, fields=("math", "math"), scores=(0, 0), pair=0):
-    return decide(source, field, fits, list(fields), list(scores), pair)[0]
+def check(source="bank", field="math", fields=("math", "math"), scores=(0, 0), pair=0, level=0):
+    return decide(source, field, list(fields), list(scores), pair, level)[0]
 
 
 def test_the_table_matches_the_shared_file():
@@ -27,6 +27,8 @@ def test_a_tie_shares_the_points():
 
 def test_a_fair_challenge_gives_points():
     assert check()
+    # Harder questions than your level are fine
+    assert check(level=9) and check(level=5, scores=(2000, 2100))
 
 
 @pytest.mark.parametrize(
@@ -35,14 +37,15 @@ def test_a_fair_challenge_gives_points():
         {"source": "photo"},
         {"field": ""},
         {"field": "software", "fields": ("software", "software")},
-        {"fits": False},
+        {"source": "topic"},
+        {"level": 4, "scores": (2000, 2100)},
         {"fields": ("math",), "scores": (0,)},
         {"fields": ("math",) * 11, "scores": (0,) * 11},
         {"fields": ("math", "science")},
         {"scores": (0, 201)},
         {"pair": DAILY_PAIR_LIMIT},
     ],
-    ids=["photo", "no field", "closed field", "off topic", "alone", "crowd", "mixed fields", "far apart", "too often"],
+    ids=["photo", "no field", "closed field", "own topic", "too easy", "alone", "crowd", "mixed fields", "far apart", "too often"],
 )
 def test_these_are_just_for_fun(unfair):
     assert not check(**unfair)

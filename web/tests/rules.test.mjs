@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { FIELDS, isOpenField, OPEN_FIELDS } from "../lib/fields.ts";
 import { formatClock, formatDuration, ordinal } from "../lib/format.ts";
 import { formatPoints, pointsByPlace } from "../lib/points.ts";
+import { isAnswered, nextQuestion, splitMaths } from "../lib/questions.ts";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...parts) => readFileSync(path.join(WEB, ...parts), "utf8");
@@ -63,4 +64,24 @@ test("the website is in English only", () => {
       }
     }
   }
+});
+
+test("maths between dollar signs is found, and a lone dollar sign stays text", () => {
+  assert.deepEqual(splitMaths("What is $2^3$?"), [
+    { maths: false, text: "What is " },
+    { maths: true, text: "2^3" },
+    { maths: false, text: "?" },
+  ]);
+  assert.deepEqual(splitMaths("It costs $5."), [{ maths: false, text: "It costs $5." }]);
+});
+
+test("skipped questions come back at the end", () => {
+  const open = { your_answer: null, your_typed: null };
+  const questions = [{ id: "a", ...open }, { id: "b", your_answer: null, your_typed: "0" }, { id: "c", ...open }];
+  assert.equal(isAnswered(questions[1]), true);
+  assert.equal(nextQuestion(questions, []).id, "a");
+  assert.equal(nextQuestion(questions, ["a"]).id, "c");
+  assert.equal(nextQuestion(questions, ["a", "c"]).id, "a");
+  assert.equal(nextQuestion(questions, ["c", "a"]).id, "c");
+  assert.equal(nextQuestion([questions[1]], ["a"]), null);
 });

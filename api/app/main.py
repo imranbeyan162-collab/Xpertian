@@ -5,8 +5,10 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.auth import router as auth_router
+from app.bank import add_recipes
 from app.challenges import router as challenges_router
-from app.database import Base, engine, get_db
+from app.database import Base, SessionLocal, engine, get_db
+from app.fill_bank import start_in_background
 from app.invitations import router as invitations_router
 from app.people import router as people_router
 from app.play import router as play_router
@@ -35,10 +37,23 @@ UPGRADES = [
     "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS fits_field BOOLEAN NOT NULL DEFAULT true",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS field VARCHAR(30) NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS field_other VARCHAR(60) NOT NULL DEFAULT ''",
+    "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS level INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE challenges ADD COLUMN IF NOT EXISTS planned_count INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE questions ADD COLUMN IF NOT EXISTS answer VARCHAR(80) NOT NULL DEFAULT ''",
+    "ALTER TABLE questions ADD COLUMN IF NOT EXISTS bank_key VARCHAR(80) NOT NULL DEFAULT ''",
+    "ALTER TABLE questions ALTER COLUMN correct_index DROP NOT NULL",
+    "ALTER TABLE answers ADD COLUMN IF NOT EXISTS typed VARCHAR(40) NOT NULL DEFAULT ''",
+    "ALTER TABLE answers ALTER COLUMN chosen_index DROP NOT NULL",
 ]
 with engine.begin() as connection:
     for upgrade in UPGRADES:
         connection.execute(text(upgrade))
+
+# Put every recipe in the question bank, so players have something to play from the first minute
+with SessionLocal() as session:
+    add_recipes(session)
+# Does nothing unless BANK_DAILY_REQUESTS is set in api/.env
+start_in_background()
 
 app = FastAPI(title="Xpertia API")
 

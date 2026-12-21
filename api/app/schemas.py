@@ -135,6 +135,15 @@ class ConnectionsOut(BaseModel):
 TopicText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
 
 
+class ChallengeFromBank(BaseModel):
+    """What a person sends to play with our own questions. They're picked when the host presses Start."""
+
+    question_count: int = Field(ge=3, le=20)
+    duration_seconds: int = Field(ge=30, le=3600)
+    # 1 to 10, or 0 for the players' own level
+    level: int = Field(default=0, ge=0, le=10)
+
+
 class ChallengeGenerate(BaseModel):
     """What a person sends to have the AI build a challenge."""
 
@@ -169,6 +178,8 @@ class ChallengeSummary(BaseModel):
     # "waiting" before the start, "live" while it runs, "finished" after
     phase: str
     question_count: int
+    # Where the questions come from: "bank", "topic" or "photo"
+    source: str = "topic"
     # The field it counts for, or empty for a challenge made from a photo
     field: str = ""
     created_at: datetime
@@ -256,6 +267,8 @@ class LobbyOut(BaseModel):
     points_note: str
     # What each place wins or loses with the players in the room now. Empty when it's just for fun.
     points_by_place: list[int]
+    # The level of the questions, 1 to 10. 0 when they aren't from our bank.
+    level: int = 0
 
 
 class VoicePass(BaseModel):
@@ -266,10 +279,18 @@ class VoicePass(BaseModel):
 
 
 class AnswerIn(BaseModel):
-    """A player's pick for one question."""
+    """A player's answer to one question: the option they picked, or the number they typed."""
 
     question_id: uuid.UUID
-    chosen_index: int = Field(ge=0, le=9)
+    chosen_index: int | None = Field(default=None, ge=0, le=9)
+    typed: str | None = Field(default=None, max_length=40)
+
+
+class ReportIn(BaseModel):
+    """A player says something is wrong with a question."""
+
+    question_id: uuid.UUID
+    reason: Literal["wrong_answer", "unclear", "other"]
 
 
 class GameQuestion(BaseModel):
@@ -277,11 +298,17 @@ class GameQuestion(BaseModel):
 
     id: uuid.UUID
     text: str
+    # The options to pick from. Empty when the answer is a number you type.
     options: list[str]
-    # What this player picked, or empty if they haven't answered yet
+    # What this player picked or typed, or empty if they haven't answered yet
     your_answer: int | None
-    # The right answer. Stays empty until the challenge is finished.
+    your_typed: str | None
+    # The right answer, and whether this player got it. These stay empty until the challenge is finished.
     correct_index: int | None
+    correct_answer: str | None
+    got_it: bool | None
+    # Whether this player already reported it
+    reported: bool = False
 
 
 class RankRow(BaseModel):

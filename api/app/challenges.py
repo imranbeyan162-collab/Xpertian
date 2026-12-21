@@ -9,12 +9,12 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.ai import AIError, GeneratedQuestion, generate_quiz, generate_quiz_from_photos, topic_fits_field
+from app.ai import AIError, GeneratedQuestion, generate_quiz, generate_quiz_from_photos
 from app.auth import get_current_user
 from app.database import get_db
 from app.fields import OPEN_FIELDS, field_name
 from app.models import Challenge, Participant, Question, User
-from app.schemas import ChallengeFromPhotos, ChallengeGenerate, ChallengeSummary
+from app.schemas import ChallengeFromBank, ChallengeFromPhotos, ChallengeGenerate, ChallengeSummary
 
 router = APIRouter(prefix="/challenges", tags=["challenges"])
 
@@ -24,6 +24,8 @@ JOIN_CODE_LENGTH = 6
 
 # Each AI challenge costs a little money, so one person can't make unlimited ones
 DAILY_LIMIT = 20
+# Our own questions are free, so people can play all day. This only stops a runaway script.
+BANK_DAILY_LIMIT = 300
 
 
 def new_join_code() -> str:
@@ -35,17 +37,23 @@ JPEG_START = b"\xff\xd8\xff"
 MAX_PHOTO_BYTES = 3 * 1024 * 1024
 
 
-def check_daily_limit(db: Session, user: User) -> None:
+def check_daily_limit(db: Session, user: User, from_bank: bool = False) -> None:
     one_day_ago = datetime.now(timezone.utc) - timedelta(days=1)
     made_today = db.scalar(
         select(func.count())
         .select_from(Challenge)
-        .where(Challenge.owner_id == user.id, Challenge.created_at >= one_day_ago)
+        .where(
+            Challenge.owner_id == user.id,
+            Challenge.created_at >= one_day_ago,
+            Challenge.source == "bank" if from_bank else Challenge.source != "bank",
+        )
     )
-    if made_today >= DAILY_LIMIT:
+    limit = BANK_DAILY_LIMIT if from_bank else DAILY_LIMIT
+    if made_today >= limit:
+        kind = "challenges" if from_bank else "AI challenges"
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"You've reached today's limit of {DAILY_LIMIT} challenges. Come back tomorrow.",
+            detail=f"You've reached today's limit of {limit} {kind}. Come back tomorrow.",
         )
 
 
@@ -57,7 +65,8 @@ def save_challenge(
     questions: list[GeneratedQuestion],
     field: str = "",
     source: str = "topic",
-    fits_field: bool = True,
+    level: int = 0,
+    planned_count: int = 0,
 ) -> Challenge:
     # Try a few times in case the random join code is already used
     for _ in range(5):
@@ -68,7 +77,8 @@ def save_challenge(
             join_code=new_join_code(),
             field=field,
             source=source,
-            fits_field=fits_field,
+            level=level,
+            planned_count=planned_count,
             questions=[
                 Question(
                     position=position,
@@ -106,32 +116,49 @@ def check_photo(photo: str) -> None:
         raise HTTPException(status_code=422, detail="That photo is too big. Use a smaller picture.")
 
 
+@router.post("/from-bank", response_model=ChallengeSummary, status_code=status.HTTP_201_CREATED)
+def challenge_from_bank(
+    data: ChallengeFromBank,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Set up a challenge with our own questions. They're picked at the start, because only then do we know
+    who is playing, what level they are and what they have seen before."""
+    check_daily_limit(db, user, from_bank=True)
+    field = user.field if user.field in OPEN_FIELDS else OPEN_FIELDS[0]
+    title = field_name(field) + (f", level {data.level}" if data.level else "")
+    return save_challenge(
+        db,
+        user.id,
+        title,
+        data.duration_seconds,
+        [],
+        field=field,
+        source="bank",
+        level=data.level,
+        planned_count=data.question_count,
+    )
+
+
 @router.post("/generate", response_model=ChallengeSummary, status_code=status.HTTP_201_CREATED)
 def generate_challenge(
     data: ChallengeGenerate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Have the AI write a challenge about a topic. You must be logged in.
-    The answers are saved on the server and are not sent back.
-    It counts for the host's field, but only if the AI finds the topic is part of that field."""
+    """Have the AI write a challenge about your own topic. You must be logged in.
+    The answers are saved on the server and are not sent back. It's just for fun: points only come from our bank."""
     check_daily_limit(db, user)
     owner_id = user.id
-    field = user.field if user.field in OPEN_FIELDS else ""
     # Let go of the database while we wait for the AI, which can take a while
     db.rollback()
 
     try:
-        fits = topic_fits_field(data.topic, field_name(field)) if field else False
-        title, questions = generate_quiz(
-            data.topic, data.question_count, data.difficulty, field_name(field) if fits else ""
-        )
+        title, questions = generate_quiz(data.topic, data.question_count, data.difficulty)
     except AIError as error:
         raise HTTPException(status_code=error.status_code, detail=error.message) from None
 
-    return save_challenge(
-        db, owner_id, title, data.duration_seconds, questions, field=field, source="topic", fits_field=fits
-    )
+    return save_challenge(db, owner_id, title, data.duration_seconds, questions, source="topic")
 
 
 @router.post("/from-photos", response_model=ChallengeSummary, status_code=status.HTTP_201_CREATED)

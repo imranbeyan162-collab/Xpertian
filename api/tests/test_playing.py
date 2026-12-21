@@ -78,49 +78,74 @@ def test_answers_stay_hidden_until_the_end(room):
     live = maya.get(f"/play/{code}/game").json()
     assert live["status"] == "live"
     assert live["ranking"] == []
-    assert all(question["correct_index"] is None for question in live["questions"])
+    for secret in ("correct_index", "correct_answer", "got_it"):
+        assert all(question[secret] is None for question in live["questions"])
 
     omar.answer(code, right=0)
     done = omar.get(f"/play/{code}/game").json()
     assert done["status"] == "finished"
+    assert [question["correct_answer"] for question in done["questions"]] == ["2", "4", "6"]
+    assert not any(question["got_it"] for question in done["questions"])
+
+
+def test_answers_to_your_own_topic_stay_hidden_too(room):
+    code, (maya, omar) = room("maya", "omar", topic="Football history")
+    maya.post(f"/play/{code}/start")
+    maya.answer(code, right=QUESTIONS)
+    live = maya.get(f"/play/{code}/game").json()
+    assert all(question["correct_index"] is None and question["got_it"] is None for question in live["questions"])
+    omar.answer(code, right=1)
+    done = omar.get(f"/play/{code}/game").json()
     assert all(question["correct_index"] == 0 for question in done["questions"])
+    assert [question["got_it"] for question in done["questions"]] == [True, False, False]
 
 
 def test_the_reply_to_an_answer_does_not_say_if_it_was_right(room):
     code, (maya, _) = room("maya", "omar")
     maya.post(f"/play/{code}/start")
     first, second, _ = maya.get(f"/play/{code}/game").json()["questions"]
-    right = maya.post(f"/play/{code}/answer", {"question_id": first["id"], "chosen_index": 0})
-    wrong = maya.post(f"/play/{code}/answer", {"question_id": second["id"], "chosen_index": 1})
+    right, wrong = maya.send(code, first, right=True), maya.send(code, second, right=False)
     assert right.json() == wrong.json() == {"saved": True}
 
 
 def test_an_answer_cannot_be_changed(room):
     code, (maya, _) = room("maya", "omar")
     maya.post(f"/play/{code}/start")
-    question = maya.get(f"/play/{code}/game").json()["questions"][0]["id"]
-    assert maya.post(f"/play/{code}/answer", {"question_id": question, "chosen_index": 1}).status_code == 200
-    assert maya.post(f"/play/{code}/answer", {"question_id": question, "chosen_index": 0}).status_code == 409
+    question = maya.get(f"/play/{code}/game").json()["questions"][0]
+    assert maya.send(code, question, right=False).status_code == 200
+    assert maya.send(code, question, right=True).status_code == 409
+
+
+def test_a_typing_mistake_does_not_use_up_your_answer(room):
+    code, (maya, _) = room("maya", "omar")
+    maya.post(f"/play/{code}/start")
+    question = maya.get(f"/play/{code}/game").json()["questions"][0]
+    for body in ({"typed": "two"}, {"typed": ""}, {"typed": "1e999999999"}, {"chosen_index": 0}, {}):
+        assert maya.post(f"/play/{code}/answer", {"question_id": question["id"], **body}).status_code == 422
+    # 2, written another way
+    assert maya.post(f"/play/{code}/answer", {"question_id": question["id"], "typed": " 4/2 "}).status_code == 200
 
 
 def test_no_answers_after_the_clock_stops(room, run_out_the_clock):
     code, (maya, _) = room("maya", "omar")
     maya.post(f"/play/{code}/start")
-    question = maya.get(f"/play/{code}/game").json()["questions"][0]["id"]
+    question = maya.get(f"/play/{code}/game").json()["questions"][0]
     run_out_the_clock(code)
-    late = maya.post(f"/play/{code}/answer", {"question_id": question, "chosen_index": 0})
+    late = maya.send(code, question)
     assert late.status_code == 409 and late.json()["detail"] == "Time's up."
 
 
 def test_outsiders_cannot_look_at_or_play_in_a_room(sign_up, room):
     code, (maya, _) = room("maya", "omar")
     maya.post(f"/play/{code}/start")
-    question = maya.get(f"/play/{code}/game").json()["questions"][0]["id"]
+    question = maya.get(f"/play/{code}/game").json()["questions"][0]
     thief = sign_up("thief")
     assert thief.get(f"/play/{code}").status_code == 403
     assert thief.get(f"/play/{code}/game").status_code == 403
     assert thief.get(f"/play/{code}/voice").status_code == 403
-    assert thief.post(f"/play/{code}/answer", {"question_id": question, "chosen_index": 0}).status_code == 403
+    assert thief.send(code, question).status_code == 403
+    report = {"question_id": question["id"], "reason": "wrong_answer"}
+    assert thief.post(f"/play/{code}/report", report).status_code == 403
 
 
 def test_voice_is_off_while_questions_are_running(room):
@@ -174,10 +199,10 @@ def test_points_are_given_once_even_if_everyone_asks_together(room, run_out_the_
     assert maya.get("/points/me").json()["current"]["played"] == 1
 
 
-def test_a_topic_outside_mathematics_gives_no_points(room):
-    code, (maya, omar) = room("maya", "omar", topic="Football history")
+def test_your_own_topic_gives_no_points(room):
+    code, (maya, omar) = room("maya", "omar", topic="Number theory")
     lobby = maya.post(f"/play/{code}/start").json()
-    assert lobby["points_on"] is False and "isn't part of Mathematics" in lobby["points_note"]
+    assert lobby["points_on"] is False and "own questions" in lobby["points_note"]
     maya.answer(code, right=QUESTIONS)
     omar.answer(code, right=0)
     assert maya.points() == 0
@@ -187,8 +212,14 @@ def test_nobody_can_make_unlimited_challenges(sign_up, monkeypatch):
     from app import challenges
 
     monkeypatch.setattr(challenges, "DAILY_LIMIT", 2)
+    monkeypatch.setattr(challenges, "BANK_DAILY_LIMIT", 3)
     maya = sign_up("maya")
-    maya.create_challenge()
-    maya.create_challenge()
+    maya.create_challenge("Algebra")
+    maya.create_challenge("Algebra")
     body = {"topic": "Algebra", "question_count": 3, "difficulty": "easy", "duration_seconds": 60}
     assert maya.post("/challenges/generate", body).status_code == 429
+    # Running out of AI challenges doesn't stop you playing our own questions, which have their own limit
+    for _ in range(3):
+        maya.create_challenge()
+    body = {"question_count": 3, "duration_seconds": 60}
+    assert maya.post("/challenges/from-bank", body).status_code == 429

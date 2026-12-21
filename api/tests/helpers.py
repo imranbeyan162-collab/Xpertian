@@ -45,12 +45,13 @@ class Person:
         assert self.post(f"/people/u/{other.username}/connect").status_code == 200
         assert other.post(f"/people/u/{self.username}/accept").json()["relation"] == "connected"
 
-    def create_challenge(self, topic: str = "Number theory") -> str:
+    def create_challenge(self, topic: str | None = None, count: int = QUESTIONS, level: int = 0) -> str:
         """Make a challenge, walk into its waiting room and return its code."""
-        response = self.post(
-            "/challenges/generate",
-            {"topic": topic, "question_count": QUESTIONS, "difficulty": "easy", "duration_seconds": 60},
-        )
+        body = {"question_count": count, "duration_seconds": 60}
+        if topic is None:
+            response = self.post("/challenges/from-bank", body | {"level": level})
+        else:
+            response = self.post("/challenges/generate", body | {"topic": topic, "difficulty": "easy"})
         assert response.status_code == 201, response.text
         code = response.json()["join_code"]
         assert self.post("/play/join", {"code": code}).status_code == 200
@@ -59,8 +60,17 @@ class Person:
     def answer(self, code: str, right: int):
         """Answer every question, getting this many of them right."""
         for number, question in enumerate(self.get(f"/play/{code}/game").json()["questions"]):
-            body = {"question_id": question["id"], "chosen_index": 0 if number < right else 1}
-            assert self.post(f"/play/{code}/answer", body).status_code == 200
+            assert self.send(code, question, number < right).status_code == 200
+
+    def send(self, code: str, question: dict, right: bool = True):
+        """Answer one of the pretend questions, where question number n is "What is n + n?" """
+        body = {"question_id": question["id"]}
+        if question["options"]:
+            body["chosen_index"] = 0 if right else 1
+        else:
+            answer = eval(question["text"].split("$")[1])  # noqa: S307  (our own pretend question)
+            body["typed"] = str(answer if right else answer + 1)
+        return self.post(f"/play/{code}/answer", body)
 
     def points(self) -> int:
         return self.get("/points/me").json()["current"]["points"]

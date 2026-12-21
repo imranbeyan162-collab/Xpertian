@@ -1,19 +1,21 @@
 # api/app/play.py
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_user
+from app.bank import level_of_group, pick_questions, questions_from, remember
 from app.clock import clock
 from app.database import get_db
 from app.fields import field_name
 from app.invitations import find_invitation, invitable_for, send_invitation
-from app.models import Answer, Challenge, Participant, User
+from app.models import Answer, BankItem, Challenge, Participant, QuestionReport, User
+from app.numbers import read_number
 from app.people import find_user
-from app.points import check_points, entries_for, points_by_place, settle
+from app.points import check_points, entries_for, points_by_place, scores_of, settle
 from app.schemas import (
     AnswerIn,
     GameOut,
@@ -23,6 +25,7 @@ from app.schemas import (
     LobbyOut,
     PlayerOut,
     RankRow,
+    ReportIn,
     VoicePass,
 )
 from app.voice import make_voice_pass
@@ -33,6 +36,9 @@ MAX_PLAYERS = 100
 POINTS_PER_CORRECT = 100
 # Used to sort players who never answered after everyone who did
 FAR_FUTURE = datetime.max.replace(tzinfo=timezone.utc)
+# A written question is taken out of the bank once this many players report it
+REPORTS_TO_RETIRE = 2
+DAILY_REPORTS = 30
 
 
 def find_challenge(code: str, db: Session) -> Challenge:
@@ -70,6 +76,14 @@ def require_player(challenge: Challenge, user: User) -> Participant:
     return participant
 
 
+def level_of(challenge: Challenge, db: Session) -> int:
+    """The level of the questions: the one the host picked, or the level of the people in the room."""
+    if challenge.source != "bank" or challenge.level:
+        return challenge.level
+    scores = scores_of(db, challenge.field, [participant.user_id for participant in challenge.participants])
+    return level_of_group([scores.get(participant.user_id, 0) for participant in challenge.participants])
+
+
 def describe(challenge: Challenge, user: User, db: Session) -> LobbyOut:
     """Build the room view of a challenge for one person."""
     current_status, seconds_left = clock(challenge)
@@ -84,7 +98,7 @@ def describe(challenge: Challenge, user: User, db: Session) -> LobbyOut:
         join_code=challenge.join_code,
         status=current_status,
         duration_seconds=challenge.duration_seconds,
-        question_count=len(challenge.questions),
+        question_count=challenge.question_count,
         host=challenge.owner.username,
         host_name=challenge.owner.display_name,
         is_host=is_host,
@@ -105,6 +119,7 @@ def describe(challenge: Challenge, user: User, db: Session) -> LobbyOut:
         points_on=points_on,
         points_note=points_note,
         points_by_place=points_by_place(len(challenge.participants)) if points_on else [],
+        level=level_of(challenge, db),
     )
 
 
@@ -217,13 +232,26 @@ def start(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Only the host can start the challenge."
         )
-    if challenge.status != "draft":
+    # Hold on to the row, so pressing Start twice at once can't pick two sets of questions
+    waiting = db.scalar(select(Challenge.status).where(Challenge.id == challenge.id).with_for_update())
+    if waiting != "draft":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="This challenge has already started."
         )
 
     # Decide now, for good, whether this challenge gives points
     challenge.gives_points, challenge.points_note = check_points(db, challenge)
+    if challenge.source == "bank":
+        players = [participant.user_id for participant in challenge.participants]
+        challenge.level = level_of(challenge, db)
+        picked = pick_questions(db, players, challenge.level, challenge.planned_count)
+        if len(picked) < challenge.planned_count:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Couldn't find new questions. Try again."
+            )
+        challenge.questions = questions_from(picked)
+        remember(db, players, [question.text for question in picked])
     challenge.status = "live"
     challenge.started_at = datetime.now(timezone.utc)
     db.commit()
@@ -279,22 +307,37 @@ def game(
             challenge = find_challenge(code, db)
             participant = require_player(challenge, user)
         entries = entries_for(db, challenge.id)
-    my_answers = {answer.question_id: answer.chosen_index for answer in participant.answers}
+    my_answers = {answer.question_id: answer for answer in participant.answers}
     mine = entries.get(user.id)
+    reported: set = set()
+    if finished:
+        reported = set(
+            db.scalars(
+                select(QuestionReport.question_id).where(
+                    QuestionReport.user_id == user.id,
+                    QuestionReport.question_id.in_([question.id for question in challenge.questions]),
+                )
+            )
+        )
+
+    def as_seen(question) -> GameQuestion:
+        answer = my_answers.get(question.id)
+        return GameQuestion(
+            id=question.id,
+            text=question.text,
+            options=question.options,
+            your_answer=answer.chosen_index if answer else None,
+            your_typed=(answer.typed or None) if answer else None,
+            correct_index=question.correct_index if finished else None,
+            correct_answer=(question.answer or None) if finished else None,
+            got_it=bool(answer and answer.is_correct) if finished else None,
+            reported=question.id in reported,
+        )
 
     return GameOut(
         status=current_status,
         seconds_left=seconds_left or 0,
-        questions=[
-            GameQuestion(
-                id=question.id,
-                text=question.text,
-                options=question.options,
-                your_answer=my_answers.get(question.id),
-                correct_index=question.correct_index if finished else None,
-            )
-            for question in challenge.questions
-        ],
+        questions=[as_seen(question) for question in challenge.questions],
         ranking=build_ranking(challenge, {key: entry.change for key, entry in entries.items()}) if finished else [],
         field_name=field_name(challenge.field),
         points_on=bool(challenge.gives_points),
@@ -329,17 +372,24 @@ def answer(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="That question isn't part of this challenge.",
         )
-    if data.chosen_index >= len(question.options):
-        raise HTTPException(
-            status_code=422, detail="Pick one of the options."
-        )
+    if question.options:
+        if data.chosen_index is None or data.chosen_index >= len(question.options):
+            raise HTTPException(status_code=422, detail="Pick one of the options.")
+        typed, right = "", data.chosen_index == question.correct_index
+    else:
+        typed = (data.typed or "").strip()
+        number = read_number(typed)
+        if number is None:
+            raise HTTPException(status_code=422, detail="Type a number, like 12, 3/4 or 0.5.")
+        right = number == read_number(question.answer)
 
     db.add(
         Answer(
             participant_id=participant.id,
             question_id=question.id,
-            chosen_index=data.chosen_index,
-            is_correct=data.chosen_index == question.correct_index,
+            chosen_index=data.chosen_index if question.options else None,
+            typed=typed,
+            is_correct=right,
         )
     )
     try:
@@ -349,4 +399,60 @@ def answer(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="You already answered this question."
         ) from None
+    return {"saved": True}
+
+
+@router.post("/{code}/report")
+def report(
+    code: str,
+    data: ReportIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Say something is wrong with a question, once the challenge is over. A written question leaves the bank when
+    enough different players report it. Recipes stay: their reports are for us to read."""
+    challenge = find_challenge(code, db)
+    require_player(challenge, user)
+    if clock(challenge)[0] != "finished":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="You can report a question once the challenge is over."
+        )
+    question = next((q for q in challenge.questions if q.id == data.question_id), None)
+    if question is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="That question isn't part of this challenge."
+        )
+    one_day_ago = datetime.now(timezone.utc) - timedelta(days=1)
+    sent_today = db.scalar(
+        select(func.count())
+        .select_from(QuestionReport)
+        .where(QuestionReport.user_id == user.id, QuestionReport.created_at >= one_day_ago)
+    )
+    if sent_today >= DAILY_REPORTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="That's enough reports for today. Thank you!"
+        )
+
+    db.add(
+        QuestionReport(user_id=user.id, question_id=question.id, bank_key=question.bank_key, reason=data.reason)
+    )
+    try:
+        db.flush()
+    except IntegrityError:
+        # They already reported it, so there's nothing more to do
+        db.rollback()
+        return {"saved": True}
+    # Count people, not reports: one person who saw it in two games is still one person
+    people = db.scalar(
+        select(func.count(func.distinct(QuestionReport.user_id))).where(
+            QuestionReport.bank_key == question.bank_key, QuestionReport.bank_key != ""
+        )
+    )
+    db.execute(update(BankItem).where(BankItem.key == question.bank_key).values(reports=people))
+    db.execute(
+        update(BankItem)
+        .where(BankItem.key == question.bank_key, BankItem.maker != "code", BankItem.reports >= REPORTS_TO_RETIRE)
+        .values(retired=True)
+    )
+    db.commit()
     return {"saved": True}

@@ -1,13 +1,15 @@
 // web/components/game.tsx
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 import { api, ApiError, type GameQuestion, type GameState, type Player } from "../lib/api";
 import { rightNow } from "../lib/clock";
 import { nameOf } from "../lib/format";
-import { ALERT } from "../lib/styles";
+import { isAnswered, nextQuestion } from "../lib/questions";
+import { ALERT, BIG_PRIMARY_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { Avatar } from "./avatar";
+import { MathText } from "./math-text";
 
 type GameProps = {
   code: string;
@@ -20,11 +22,66 @@ const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"];
 // A new question ignores taps for this long, so a double tap can't answer it by accident
 const NEW_QUESTION_PAUSE_MS = 450;
 
+// Where you type a number. It starts empty and ready for every new question.
+function NumberAnswer({
+  busy,
+  problem,
+  onSend,
+}: {
+  busy: boolean;
+  // What was wrong with the last try, shown right here where you're looking
+  problem: string | null;
+  onSend: (typed: string) => void;
+}) {
+  const [typed, setTyped] = useState("");
+
+  function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (typed.trim() !== "") onSend(typed.trim());
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="min-w-0 flex-1">
+        <label htmlFor="typed-answer" className="text-sm text-graphite">
+          Your answer
+        </label>
+        <input
+          id="typed-answer"
+          type="text"
+          autoFocus
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="send"
+          maxLength={40}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          aria-invalid={problem !== null}
+          aria-describedby="typed-hint"
+          className="mt-1 w-full border-0 border-b-2 border-line bg-transparent px-0 pb-2 pt-1 font-display text-4xl font-bold tabular-nums text-ink outline-none transition-colors hover:border-line-strong focus:border-brand"
+        />
+      </div>
+      {problem && (
+        <p role="alert" className={`sm:order-last sm:w-full ${ALERT}`}>
+          {problem}
+        </p>
+      )}
+      <button type="submit" aria-busy={busy} disabled={typed.trim() === ""} className={BIG_PRIMARY_BUTTON}>
+        {busy ? "Locking in…" : "Lock it in"}
+      </button>
+    </form>
+  );
+}
+
 export function Game({ code, players, questionCount, you }: GameProps) {
   const [questions, setQuestions] = useState<GameQuestion[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // The option being sent right now, so it can't be tapped twice
-  const [sending, setSending] = useState<number | null>(null);
+  // The answer being sent right now, so it can't be sent twice
+  const [sending, setSending] = useState<number | string | null>(null);
+  // Questions you put off until later, in the order you skipped them
+  const [skipped, setSkipped] = useState<string[]>([]);
   // Taps before this moment are ignored
   const ignoreTapsUntil = useRef(0);
 
@@ -45,39 +102,50 @@ export function Game({ code, players, questionCount, you }: GameProps) {
     };
   }, [code]);
 
-  function markAnswered(questionId: string, chosenIndex: number) {
+  function markAnswered(questionId: string, answer: number | string) {
     ignoreTapsUntil.current = rightNow() + NEW_QUESTION_PAUSE_MS;
     setQuestions((current) =>
       current === null
         ? current
         : current.map((question) =>
-            question.id === questionId ? { ...question, your_answer: chosenIndex } : question,
+            question.id !== questionId
+              ? question
+              : typeof answer === "number"
+                ? { ...question, your_answer: answer }
+                : { ...question, your_typed: answer },
           ),
     );
   }
 
-  async function choose(question: GameQuestion, chosenIndex: number) {
+  // Send the option you picked (a number) or the number you typed (text)
+  async function send(question: GameQuestion, answer: number | string) {
     if (sending !== null || rightNow() < ignoreTapsUntil.current) {
       return;
     }
-    setSending(chosenIndex);
+    setSending(answer);
     setProblem(null);
     try {
       await api(`/play/${code}/answer`, {
         method: "POST",
-        body: { question_id: question.id, chosen_index: chosenIndex },
+        body: { question_id: question.id, ...(typeof answer === "number" ? { chosen_index: answer } : { typed: answer }) },
       });
-      markAnswered(question.id, chosenIndex);
+      markAnswered(question.id, answer);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.message.startsWith("You already")) {
         // It was saved earlier (for example from another tab), so move on
-        markAnswered(question.id, chosenIndex);
+        markAnswered(question.id, answer);
       } else {
         setProblem(err instanceof ApiError ? err.message : "Couldn't save that answer. Try again.");
       }
     } finally {
       setSending(null);
     }
+  }
+
+  function skip(question: GameQuestion) {
+    ignoreTapsUntil.current = rightNow() + NEW_QUESTION_PAUSE_MS;
+    setProblem(null);
+    setSkipped((current) => [...current.filter((id) => id !== question.id), question.id]);
   }
 
   if (questions === null) {
@@ -92,9 +160,10 @@ export function Game({ code, players, questionCount, you }: GameProps) {
     );
   }
 
-  const answeredCount = questions.filter((question) => question.your_answer !== null).length;
-  const currentIndex = questions.findIndex((question) => question.your_answer === null);
-  const current = currentIndex === -1 ? null : questions[currentIndex];
+  const answeredCount = questions.filter(isAnswered).length;
+  const current = nextQuestion(questions, skipped);
+  const currentIndex = current === null ? -1 : questions.indexOf(current);
+  const typing = current !== null && current.options.length === 0;
 
   return (
     <>
@@ -103,7 +172,7 @@ export function Game({ code, players, questionCount, you }: GameProps) {
           <span
             key={question.id}
             className={`h-1 flex-1 rounded-full transition-colors ${
-              question.your_answer !== null ? "bg-brand" : index === currentIndex ? "bg-graphite" : "bg-line"
+              isAnswered(question) ? "bg-brand" : index === currentIndex ? "bg-graphite" : "bg-line"
             }`}
           />
         ))}
@@ -115,14 +184,18 @@ export function Game({ code, players, questionCount, you }: GameProps) {
             Question {currentIndex + 1} of {questions.length}
           </p>
           <div dir="auto">
-            <h2 className="mt-3 text-balance text-2xl font-semibold leading-snug text-ink sm:text-[28px]">{current.text}</h2>
+            <h2 className="mt-3 text-balance text-2xl font-semibold leading-snug text-ink sm:text-[28px]">
+              {typing ? <MathText text={current.text} /> : current.text}
+            </h2>
 
-            <div className="mt-8 flex flex-col gap-3">
+            {typing && <NumberAnswer busy={sending !== null} problem={problem} onSend={(typed) => send(current, typed)} />}
+
+            <div className={typing ? "hidden" : "mt-8 flex flex-col gap-3"}>
               {current.options.map((option, optionIndex) => (
                 <button
                   key={optionIndex}
                   type="button"
-                  onClick={() => choose(current, optionIndex)}
+                  onClick={() => send(current, optionIndex)}
                   aria-busy={sending === optionIndex}
                   className={`flex min-h-16 items-center gap-5 rounded-2xl border px-5 py-4 text-start text-base outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
                     sending === optionIndex ? "border-brand bg-brand text-on-brand" : "border-line bg-panel text-ink hover:border-line-strong"
@@ -135,7 +208,18 @@ export function Game({ code, players, questionCount, you }: GameProps) {
             </div>
           </div>
 
-          <p className="mt-5 text-sm text-graphite">Tap an answer to lock it in. You can&apos;t change it afterwards.</p>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <p id="typed-hint" className="text-sm text-graphite">
+              {typing
+                ? "Type a number like 12, -5, 3/4 or 0.5. If it doesn't end, like 0.333…, write a fraction. You can't change it afterwards."
+                : "Tap an answer to lock it in. You can't change it afterwards."}
+            </p>
+            {questions.length - answeredCount > 1 && (
+              <button type="button" onClick={() => skip(current)} className={`-mx-3 ${TEXT_BUTTON}`}>
+                Skip for now
+              </button>
+            )}
+          </div>
         </section>
       )}
 
@@ -148,7 +232,7 @@ export function Game({ code, players, questionCount, you }: GameProps) {
         </section>
       )}
 
-      {problem && (
+      {problem && !typing && (
         <p role="alert" className={`mt-6 ${ALERT}`}>
           {problem}
         </p>

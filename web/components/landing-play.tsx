@@ -184,7 +184,7 @@ const MODES: Mode[] = [
   {
     key: "topic",
     tab: "On any topic",
-    text: "Name a topic. The AI writes the questions and hides the answers from everyone, you included, so you can play too.",
+    text: "Name a topic. The AI writes the questions and hides the answers from everyone, you included. These are just for fun: points come from our own mathematics questions.",
     picture: "Making a challenge about modular arithmetic: 10 hard questions in 15 minutes.",
     screen: TopicScreen,
   },

@@ -5,7 +5,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type SyntheticEvent } from "react";
 
-import { api, ApiError, type ChallengeRequest, type Difficulty, type PhotoChallengeRequest } from "../lib/api";
+import {
+  api,
+  ApiError,
+  type BankChallengeRequest,
+  type ChallengeRequest,
+  type ChallengeSummary,
+  type Difficulty,
+  type PhotoChallengeRequest,
+} from "../lib/api";
 import { BRAND } from "../lib/brand";
 import { fieldName, isOpenField } from "../lib/fields";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, LABEL, TEXT_BUTTON } from "../lib/styles";
@@ -13,7 +21,20 @@ import { useCurrentUser } from "../lib/use-current-user";
 import { Icon } from "./icons";
 import { Logo } from "./logo";
 
-type Mode = "topic" | "photo";
+type Mode = "bank" | "topic" | "photo";
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: "bank", label: "Mathematics" },
+  { value: "topic", label: "Own topic" },
+  { value: "photo", label: "Photo" },
+];
+
+// The words on the button, before and while it works
+const BUTTON_WORDS: Record<Mode, { ready: string; busy: string }> = {
+  bank: { ready: "Create challenge", busy: "Opening the room…" },
+  topic: { ready: "Generate challenge", busy: "Writing your questions…" },
+  photo: { ready: "Create from photos", busy: "Reading your photos…" },
+};
 
 type Choice<T> = { value: T; label: string };
 
@@ -23,6 +44,12 @@ const DIFFICULTIES: Choice<Difficulty>[] = [
   { value: "easy", label: "Easy" },
   { value: "medium", label: "Medium" },
   { value: "hard", label: "Hard" },
+];
+
+// 0 means "the level of the players in the room"
+const LEVELS: Choice<number>[] = [
+  { value: 0, label: "Our level" },
+  ...Array.from({ length: 10 }, (_, index) => ({ value: index + 1, label: String(index + 1) })),
 ];
 
 const TIMERS: Choice<number>[] = [
@@ -117,14 +144,14 @@ function ChoiceGroup<T extends string | number>({
   );
 }
 
-// Where this challenge's points go: the host's own field, when the topic is part of it
+// Which challenges give points
 function FieldNote({ field }: { field: string }) {
   return (
     <p className="rounded-xl bg-mist px-4 py-3 text-sm leading-relaxed text-ink">
       {isOpenField(field) ? (
         <>
-          Points count in <span className="font-semibold">{fieldName(field)}</span> when the AI finds the topic is part of it. Other
-          topics are just for fun.
+          Points count in <span className="font-semibold">{fieldName(field)}</span>, for 2 to 10 players close to each other in points.
+          Choosing questions below your level makes it just for fun.
         </>
       ) : (
         <>
@@ -145,11 +172,12 @@ export function ChallengeForm() {
   const [user] = useCurrentUser();
   const nextKey = useRef(0);
 
-  const [mode, setMode] = useState<Mode>(() => (searchParams.get("mode") === "photo" ? "photo" : "topic"));
+  const [mode, setMode] = useState<Mode>(() => (searchParams.get("mode") === "photo" ? "photo" : "bank"));
+  const [level, setLevel] = useState(0);
   const [topic, setTopic] = useState("");
   const [questionCount, setQuestionCount] = useState(10);
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
-  const [seconds, setSeconds] = useState(300);
+  const [seconds, setSeconds] = useState(600);
   const [photos, setPhotos] = useState<ChosenPhoto[]>([]);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -241,12 +269,13 @@ export function ChallengeForm() {
     await send("/challenges/from-photos", request);
   }
 
-  async function send(path: string, request: ChallengeRequest | PhotoChallengeRequest) {
+  async function send(path: string, request: BankChallengeRequest | ChallengeRequest | PhotoChallengeRequest) {
     setBusy(true);
     setError(null);
     try {
-      await api(path, { method: "POST", body: request });
-      router.push("/");
+      const made = await api<ChallengeSummary>(path, { method: "POST", body: request });
+      // Straight to the waiting room, to invite people and start
+      router.push(`/play?code=${made.join_code}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Try again.");
       setBusy(false);
@@ -258,7 +287,9 @@ export function ChallengeForm() {
     if (busy) {
       return;
     }
-    if (mode === "topic") {
+    if (mode === "bank") {
+      void send("/challenges/from-bank", { question_count: questionCount, duration_seconds: seconds, level });
+    } else if (mode === "topic") {
       void sendTopic();
     } else {
       void sendPhotos();
@@ -301,22 +332,17 @@ export function ChallengeForm() {
       <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-20 pt-8 sm:px-8">
         <h1 className={`${HEADLINE} text-4xl sm:text-5xl`}>New challenge</h1>
         <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-graphite">
-          The AI writes the questions and keeps the answers hidden from everyone, you included, so you can play too.
+          The questions and answers stay hidden from everyone, you included, so you can play too.
         </p>
 
         <div className="mt-10 inline-flex rounded-full border border-line bg-panel p-1">
-          {(
-            [
-              { value: "topic", label: "From a topic" },
-              { value: "photo", label: "From a photo" },
-            ] as const
-          ).map((choice) => (
+          {MODES.map((choice) => (
             <button
               key={choice.value}
               type="button"
               aria-pressed={mode === choice.value}
               onClick={() => switchMode(choice.value)}
-              className={`h-10 rounded-full px-5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
+              className={`h-10 rounded-full px-3 text-sm sm:px-5 font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
                 mode === choice.value ? "bg-brand text-on-brand" : "text-graphite hover:text-ink"
               }`}
             >
@@ -326,6 +352,27 @@ export function ChallengeForm() {
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="mt-10 flex flex-col gap-10">
+          {mode === "bank" && (
+            <>
+              <FieldNote field={user.field} />
+              <ChoiceGroup
+                legend="Questions"
+                name="count"
+                choices={QUESTION_COUNTS}
+                value={questionCount}
+                onChange={setQuestionCount}
+                disabled={busy}
+              />
+              <div>
+                <ChoiceGroup legend="Level" name="level" choices={LEVELS} value={level} onChange={setLevel} disabled={busy} />
+                <p className="mt-3 text-sm text-graphite">
+                  &ldquo;Our level&rdquo; fits the points of everyone in the room. 1 is the easiest, 10 is very hard.
+                </p>
+              </div>
+              {timerChoices}
+            </>
+          )}
+
           {mode === "topic" && (
             <>
               <div className="flex flex-col gap-3">
@@ -371,7 +418,9 @@ export function ChallengeForm() {
                 </div>
               </div>
 
-              <FieldNote field={user.field} />
+              <p className="rounded-xl bg-mist px-4 py-3 text-sm leading-relaxed text-ink">
+                The AI writes these questions. They&apos;re just for fun: points only come from our own mathematics questions.
+              </p>
 
               <ChoiceGroup
                 legend="Questions"
@@ -476,7 +525,7 @@ export function ChallengeForm() {
           )}
 
           <div className="flex flex-col gap-4">
-            {busy && (
+            {busy && mode !== "bank" && (
               <div role="status" className="flex flex-col gap-3">
                 <p className="text-[15px] text-ink">
                   {mode === "topic"
@@ -490,13 +539,7 @@ export function ChallengeForm() {
             )}
 
             <button type="submit" aria-busy={busy} className={`w-full ${BIG_PRIMARY_BUTTON}`}>
-              {busy
-                ? mode === "topic"
-                  ? "Writing your questions…"
-                  : "Reading your photos…"
-                : mode === "topic"
-                  ? "Generate challenge"
-                  : "Create from photos"}
+              {busy ? BUTTON_WORDS[mode].busy : BUTTON_WORDS[mode].ready}
             </button>
             <p className="text-center text-sm text-graphite">Nobody sees the answers until the challenge ends.</p>
           </div>

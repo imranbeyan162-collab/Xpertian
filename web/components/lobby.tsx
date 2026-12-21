@@ -198,7 +198,8 @@ export function Lobby() {
               {lobby.title}
             </h1>
             <p className="mt-4 text-[15px] text-graphite">
-              {describeChallenge(lobby.question_count, lobby.duration_seconds)}. Hosted by <bdi>{hostName}</bdi>.
+              {describeChallenge(lobby.question_count, lobby.duration_seconds)}
+              {lobby.level > 0 && `, level ${lobby.level} of 10`}. Hosted by <bdi>{hostName}</bdi>.
             </p>
             {!finished && <PointsLine lobby={lobby} />}
 
@@ -207,7 +208,10 @@ export function Lobby() {
                 <button type="button" onClick={handleStart} aria-busy={starting} className={BIG_PRIMARY_BUTTON}>
                   {starting ? "Starting…" : "Start challenge"}
                 </button>
-                <p className="text-sm text-graphite">Everyone gets the same questions and the same clock.</p>
+                <p className="text-sm text-graphite">
+                  Everyone gets the same questions and the same clock.
+                  {lobby.level > 0 && " None of you has seen them before."}
+                </p>
               </div>
             )}
 

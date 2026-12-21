@@ -292,7 +292,7 @@ export function Dashboard({ user }: { user: User }) {
               {Array.isArray(challenges) && challenges.length === 0 && (
                 <div className="mt-4 border-t border-rule pt-6">
                   <p className="text-[15px] text-graphite">
-                    You haven&apos;t made a challenge yet. Give the AI a topic and invite someone to race you.
+                    You haven&apos;t made a challenge yet. Make one and invite someone to race you.
                   </p>
                   <Link href="/challenges/new" className="mt-3 inline-block text-[15px] font-semibold text-link underline underline-offset-4">
                     Create your first challenge

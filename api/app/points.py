@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_user
+from app.bank import learn, level_of_group
 from app.clock import clock
 from app.database import get_db
 from app.fields import FIELDS, OPEN_FIELDS, field_name
@@ -32,8 +33,9 @@ CLOSE_RANGE = 100
 DAILY_PAIR_LIMIT = 3
 
 FROM_PHOTO = "Just for fun: it was made from a photo, so whoever made it may know the answers."
+OWN_TOPIC = "Just for fun: points only come from Xpertia's own questions."
 NO_FIELD = "Just for fun: it isn't in a field that gives points."
-OFF_FIELD = "Just for fun: the AI found this topic isn't part of {field}."
+TOO_EASY = "Just for fun: these questions are below your level."
 MIXED = "Just for fun: points need everyone here to have {field} as their field."
 TOO_FEW = "Points count once at least 2 people play."
 TOO_MANY = "Just for fun: points count for 2 to 10 players."
@@ -95,16 +97,17 @@ def busiest_pair(entries: list[tuple], players: list) -> int:
 
 
 def decide(
-    source: str, field: str, fits_field: bool, player_fields: list[str], scores: list[int], pair_count: int
+    source: str, field: str, player_fields: list[str], scores: list[int], pair_count: int, chosen_level: int = 0
 ) -> tuple[bool, str]:
     """Whether a challenge gives points, and if not, why.
-    player_fields are the players' own fields, and scores their points in the challenge's field."""
+    player_fields are the players' own fields, and scores their points in the challenge's field.
+    chosen_level is the level the host picked, or 0 for the players' own level."""
     if source == "photo":
         return False, FROM_PHOTO
+    if source != "bank":
+        return False, OWN_TOPIC
     if field not in OPEN_FIELDS:
         return False, NO_FIELD
-    if not fits_field:
-        return False, OFF_FIELD.format(field=field_name(field))
     if len(player_fields) < MIN_PLAYERS:
         return False, TOO_FEW
     if len(player_fields) > MAX_PLAYERS:
@@ -113,6 +116,8 @@ def decide(
         return False, MIXED.format(field=field_name(field))
     if max(scores) - min(scores) > 2 * CLOSE_RANGE:
         return False, TOO_FAR
+    if 0 < chosen_level < level_of_group(scores):
+        return False, TOO_EASY
     if pair_count >= DAILY_PAIR_LIMIT:
         return False, TOO_OFTEN
     return True, ""
@@ -139,7 +144,7 @@ def check_points(db: Session, challenge: Challenge) -> tuple[bool, str]:
     player_fields = [participant.user.field for participant in challenge.participants]
     # Check everything that needs no database first
     quick = decide(
-        challenge.source, challenge.field, challenge.fits_field, player_fields, [0] * len(user_ids), 0
+        challenge.source, challenge.field, player_fields, [0] * len(user_ids), 0, challenge.level
     )
     if not quick[0]:
         return quick
@@ -153,10 +158,10 @@ def check_points(db: Session, challenge: Challenge) -> tuple[bool, str]:
     return decide(
         challenge.source,
         challenge.field,
-        challenge.fits_field,
         player_fields,
         [scores.get(user_id, 0) for user_id in user_ids],
         busiest_pair([(row[0], row[1]) for row in entries], user_ids),
+        challenge.level,
     )
 
 
@@ -236,6 +241,7 @@ def settle(db: Session, challenge_id) -> None:
                 )
             )
 
+    learn(db, challenge)
     challenge.settled_at = datetime.now(timezone.utc)
     db.commit()
 

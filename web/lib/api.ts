@@ -64,12 +64,22 @@ export type ChallengeSummary = {
   // "waiting" before the start, "live" while it runs, "finished" after
   phase: "waiting" | "live" | "finished";
   question_count: number;
+  // Where the questions come from: ours, the host's own topic, or a photo
+  source: "bank" | "topic" | "photo";
   // The field it counts for, or empty for a challenge made from a photo
   field: string;
   created_at: string;
 };
 
 export type Difficulty = "easy" | "medium" | "hard";
+
+// A challenge with our own questions. They're picked at the start.
+export type BankChallengeRequest = {
+  question_count: number;
+  duration_seconds: number;
+  // 1 to 10, or 0 for the players' own level
+  level: number;
+};
 
 export type ChallengeRequest = {
   topic: string;
@@ -136,6 +146,8 @@ export type Lobby = {
   points_note: string;
   // What each place wins or loses with the players in the room now
   points_by_place: number[];
+  // The level of the questions, 1 to 10. 0 when they aren't ours.
+  level: number;
 };
 
 // What the browser needs to join a voice room
@@ -147,12 +159,20 @@ export type VoicePass = {
 export type GameQuestion = {
   id: string;
   text: string;
+  // Empty when you type a number instead of picking an option
   options: string[];
-  // What you picked, or null if you haven't answered yet
+  // What you picked or typed, or null if you haven't answered yet
   your_answer: number | null;
-  // The right answer. Stays null until the challenge is finished.
+  your_typed: string | null;
+  // The right answer, and whether you got it. They stay null until the challenge is finished.
   correct_index: number | null;
+  correct_answer: string | null;
+  got_it: boolean | null;
+  // Whether you already told us something is wrong with it
+  reported: boolean;
 };
+
+export type ReportReason = "wrong_answer" | "unclear" | "other";
 
 export type RankRow = {
   username: string;

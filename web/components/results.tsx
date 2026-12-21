@@ -1,13 +1,16 @@
 // web/components/results.tsx
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { api, ApiError, type GameState } from "../lib/api";
+import { api, ApiError, type GameQuestion, type GameState, type ReportReason } from "../lib/api";
 import { nameOf, ordinal } from "../lib/format";
-import { ALERT, HEADLINE } from "../lib/styles";
+import { isAnswered } from "../lib/questions";
+import { ALERT, HEADLINE, SECONDARY_BUTTON, SMALL_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { Avatar } from "./avatar";
 import { Icon } from "./icons";
+import { MathText } from "./math-text";
 import { PointsChip } from "./points-chip";
 
 type ResultsProps = {
@@ -24,6 +27,83 @@ function pointsSentence(change: number, field: string, total: number): string {
   if (change > 0) return `You won ${change} points in ${field}. You now have ${total.toLocaleString("en")}.`;
   if (change < 0) return `You lost ${Math.abs(change)} points in ${field}. You now have ${total.toLocaleString("en")}.`;
   return `Your points in ${field} stay at ${total.toLocaleString("en")}.`;
+}
+
+const REASONS: { value: ReportReason; label: string }[] = [
+  { value: "wrong_answer", label: "The answer is wrong" },
+  { value: "unclear", label: "It's unclear" },
+  { value: "other", label: "Something else" },
+];
+
+// Tell us a question is broken, so nobody gets it again
+function Report({ code, question }: { code: string; question: GameQuestion }) {
+  const [step, setStep] = useState<"closed" | "open" | "sending" | "sent">(question.reported ? "sent" : "closed");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function send(reason: ReportReason) {
+    setStep("sending");
+    setProblem(null);
+    try {
+      await api(`/play/${code}/report`, { method: "POST", body: { question_id: question.id, reason } });
+      setStep("sent");
+    } catch (err) {
+      setProblem(err instanceof ApiError ? err.message : "Couldn't send that. Try again.");
+      setStep("open");
+    }
+  }
+
+  if (step === "sent") {
+    return (
+      <p role="status" className="mt-3 text-sm text-graphite">
+        Reported. Thank you, we&apos;ll check this question.
+      </p>
+    );
+  }
+  if (step === "closed") {
+    return (
+      <button type="button" onClick={() => setStep("open")} className={`-ml-3 mt-2 ${TEXT_BUTTON}`}>
+        Report a problem
+      </button>
+    );
+  }
+  return (
+    <div role="group" aria-label="What's wrong with this question?" className="mt-4">
+      <p className="text-sm font-medium text-ink">What&apos;s wrong with it?</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {REASONS.map((reason) => (
+          <button key={reason.value} type="button" disabled={step === "sending"} onClick={() => send(reason.value)} className={SMALL_BUTTON}>
+            {reason.label}
+          </button>
+        ))}
+        <button type="button" disabled={step === "sending"} onClick={() => setStep("closed")} className={TEXT_BUTTON}>
+          Cancel
+        </button>
+      </div>
+      {problem && (
+        <p role="alert" className={`mt-3 ${ALERT}`}>
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// What you typed next to the right answer
+function TypedAnswers({ question }: { question: GameQuestion }) {
+  return (
+    <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
+      <div>
+        <dt className="text-sm text-graphite">Correct answer</dt>
+        <dd className="font-display text-2xl font-bold tabular-nums text-ink">{question.correct_answer}</dd>
+      </div>
+      {question.your_typed !== null && !question.got_it && (
+        <div className="min-w-0">
+          <dt className="text-sm text-graphite">Your answer</dt>
+          <dd className="break-words font-display text-2xl font-bold tabular-nums text-live">{question.your_typed}</dd>
+        </div>
+      )}
+    </dl>
+  );
 }
 
 export function Results({ code, you, between }: ResultsProps) {
@@ -138,6 +218,10 @@ export function Results({ code, you, between }: ResultsProps) {
         </ol>
       </section>
 
+      <Link href="/challenges/new" className={`mt-8 ${SECONDARY_BUTTON}`}>
+        New challenge
+      </Link>
+
       {between}
 
       <section aria-labelledby="answers-title" className="mt-14">
@@ -146,17 +230,17 @@ export function Results({ code, you, between }: ResultsProps) {
         </h2>
         <ol className="mt-4 border-t border-rule">
           {game.questions.map((question, questionIndex) => {
-            const gotIt = question.your_answer !== null && question.your_answer === question.correct_index;
+            const typed = question.options.length === 0;
             return (
               <li key={question.id} className="border-b border-rule py-6">
                 <div className="flex items-baseline justify-between gap-4">
                   <p className="text-sm text-graphite">Question {questionIndex + 1}</p>
-                  {gotIt ? (
+                  {question.got_it ? (
                     <span className="inline-flex items-center gap-1 text-sm font-medium text-good">
                       <Icon name="check" className="h-4 w-4" />
                       You got it
                     </span>
-                  ) : question.your_answer === null ? (
+                  ) : !isAnswered(question) ? (
                     <span className="text-sm text-graphite">Not answered</span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-sm font-medium text-live">
@@ -167,8 +251,11 @@ export function Results({ code, you, between }: ResultsProps) {
                 </div>
                 {/* The question and its answers follow the question's own writing direction */}
                 <div dir="auto">
-                  <p className="mt-2 text-[17px] font-semibold leading-snug text-ink">{question.text}</p>
-                  <ul className="mt-4 flex flex-col gap-2">
+                  <p className="mt-2 text-[17px] font-semibold leading-snug text-ink">
+                    {typed ? <MathText text={question.text} /> : question.text}
+                  </p>
+                  {typed && <TypedAnswers question={question} />}
+                  <ul className={typed ? "hidden" : "mt-4 flex flex-col gap-2"}>
                     {question.options.map((option, optionIndex) => {
                       const isRight = optionIndex === question.correct_index;
                       const isYours = optionIndex === question.your_answer;
@@ -192,6 +279,7 @@ export function Results({ code, you, between }: ResultsProps) {
                     })}
                   </ul>
                 </div>
+                <Report code={code} question={question} />
               </li>
             );
           })}

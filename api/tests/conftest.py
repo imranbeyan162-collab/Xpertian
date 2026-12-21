@@ -24,12 +24,14 @@ os.environ["DATABASE_URL"] = _server.get_uri()
 os.environ["SECRET_KEY"] = secrets.token_hex(32)
 os.environ["COOKIE_SECURE"] = "false"
 os.environ["GROQ_API_KEY"] = ""
+os.environ["BANK_DAILY_REQUESTS"] = "0"
 os.environ["LIVEKIT_URL"] = "wss://voice.test"
 os.environ["LIVEKIT_API_KEY"] = "test-key"
 os.environ["LIVEKIT_API_SECRET"] = secrets.token_hex(32)
 
-from app import challenges, security  # noqa: E402
+from app import challenges, play, security  # noqa: E402
 from app.ai import GeneratedQuestion  # noqa: E402
+from app.bank import Picked, add_recipes  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.models import Challenge  # noqa: E402
 from tests.helpers import Person  # noqa: E402
@@ -52,21 +54,33 @@ def pytest_sessionfinish():
 def empty_tables():
     """Every test starts with nobody signed up."""
     yield
-    names = ", ".join(table.name for table in Base.metadata.sorted_tables)
+    # Deleting a few rows is much quicker than TRUNCATE, which makes new files for every table
     with engine.begin() as connection:
-        connection.exec_driver_sql(f"TRUNCATE {names} CASCADE")
+        for table in reversed(Base.metadata.sorted_tables):
+            connection.execute(table.delete())
+    with SessionLocal() as db:
+        add_recipes(db)
 
 
 @pytest.fixture(autouse=True)
 def pretend_ai(monkeypatch):
     """The AI is replaced by fixed questions. The first option is always the right one."""
 
-    def quiz(topic, count, difficulty, field=""):
+    def quiz(topic, count, difficulty):
         questions = [GeneratedQuestion(f"What is {n} + {n}?", [str(2 * n), str(2 * n + 1)], 0) for n in range(1, count + 1)]
         return topic, questions
 
     monkeypatch.setattr(challenges, "generate_quiz", quiz)
-    monkeypatch.setattr(challenges, "topic_fits_field", lambda topic, field: "football" not in topic.lower())
+
+
+@pytest.fixture
+def easy_questions(monkeypatch):
+    """The bank hands out "What is 1 + 1?", "What is 2 + 2?" and so on, so tests know the answers."""
+
+    def pick(db, user_ids, level, count):
+        return [Picked("percent_of:1", f"What is ${n} + {n}$?", str(2 * n), 1.0) for n in range(1, count + 1)]
+
+    monkeypatch.setattr(play, "pick_questions", pick)
 
 
 @pytest.fixture
@@ -76,10 +90,11 @@ def sign_up():
 
 
 @pytest.fixture
-def room(sign_up):
-    """Make a waiting room with these people in it. The first one is the host."""
+def room(sign_up, easy_questions):
+    """Make a waiting room with these people in it. The first one is the host.
+    With a topic, the AI writes the questions. Without one, they come from the bank."""
 
-    def build(*names: str, topic: str = "Number theory"):
+    def build(*names: str, topic: str | None = None):
         people = [sign_up(name) for name in names]
         host = people[0]
         code = host.create_challenge(topic)

@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, LargeBinary, String, UniqueConstraint, func, text
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, LargeBinary, String, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.clock import phase_of
@@ -90,10 +90,15 @@ class Challenge(Base):
     # The field it counts for: the host's field when it was made, like "medicine".
     # Empty when the host had no field that gives points.
     field: Mapped[str] = mapped_column(String(30), default="", server_default="")
-    # Whether the AI found the topic is part of that field. A football quiz made by a doctor isn't.
+    # Not used any more. Only questions from our bank give points now.
     fits_field: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
-    # How it was made: "topic" (the AI wrote it) or "photo" (read off someone's paper)
+    # Where the questions come from: "bank" (ours, picked at the start), "topic" (the AI wrote them
+    # about the host's own topic) or "photo" (read off someone's paper)
     source: Mapped[str] = mapped_column(String(20), default="topic", server_default="topic")
+    # For the bank: the level of the questions, 1 to 10. 0 means "the players' own level".
+    level: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    # For the bank: how many questions to pick when the host presses Start
+    planned_count: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     # Decided when the host presses Start: whether this challenge gives points
     gives_points: Mapped[bool | None] = mapped_column(nullable=True)
     # Why it's just for fun, when it is
@@ -118,7 +123,8 @@ class Challenge(Base):
 
     @property
     def question_count(self) -> int:
-        return len(self.questions)
+        # Questions from the bank aren't picked until the start
+        return len(self.questions) or self.planned_count
 
     @property
     def phase(self) -> str:
@@ -137,9 +143,14 @@ class Question(Base):
     )
     position: Mapped[int]
     text: Mapped[str] = mapped_column(String(500))
+    # The options to choose from. Empty when players type a number instead.
     options: Mapped[list[str]] = mapped_column(JSON)
     # Which option is right: 0 means the first one, 1 the second, and so on
-    correct_index: Mapped[int]
+    correct_index: Mapped[int | None] = mapped_column(nullable=True)
+    # The right number, like "3/4", when players type their answer
+    answer: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    # Which bank item it came from. Empty for questions about the host's own topic.
+    bank_key: Mapped[str] = mapped_column(String(80), default="", server_default="")
 
     challenge: Mapped["Challenge"] = relationship(back_populates="questions")
 
@@ -185,7 +196,9 @@ class Answer(Base):
     question_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("questions.id", ondelete="CASCADE"), index=True
     )
-    chosen_index: Mapped[int]
+    # The option they picked, or the number they typed
+    chosen_index: Mapped[int | None] = mapped_column(nullable=True)
+    typed: Mapped[str] = mapped_column(String(40), default="", server_default="")
     is_correct: Mapped[bool]
     answered_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -264,6 +277,88 @@ class PointsEntry(Base):
     # How much this person's points went up or down, and where they ended
     change: Mapped[int]
     total: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
+class BankItem(Base):
+    """One row = one thing we can ask about: a recipe at one level, or one written question."""
+
+    __tablename__ = "bank_items"
+
+    # "divisors:5" is the recipe "divisors" at level 5. "ai:..." is a question the AI wrote.
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    # "code", "ai" or "expert"
+    maker: Mapped[str] = mapped_column(String(20), index=True)
+    area: Mapped[str] = mapped_column(String(20))
+    # Where it sits from 1 to 10. It starts as our guess and moves as people play.
+    difficulty: Mapped[float]
+    # How many times players answered it, and how many of those were right
+    tries: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    rights: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    # How many players said something is wrong with it
+    reports: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    # True when it isn't used any more, for example after reports
+    retired: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    # The question and its answer. Empty for recipes, which make a new one every time.
+    # (These come last because the name "text" hides the text() helper used above.)
+    text: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    answer: Mapped[str] = mapped_column(String(80), default="", server_default="")
+
+
+class SeenQuestion(Base):
+    """One row = one person has seen one question, so they never get it again."""
+
+    __tablename__ = "seen_questions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # A short fingerprint of the question's text
+    mark: Mapped[str] = mapped_column(String(32), primary_key=True)
+    seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class QuestionReport(Base):
+    """One row = one player says something is wrong with one question."""
+
+    __tablename__ = "question_reports"
+    # A person can report the same question once
+    __table_args__ = (
+        UniqueConstraint("user_id", "question_id"),
+        Index("ix_question_reports_bank_key", "bank_key"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("questions.id", ondelete="CASCADE"), index=True
+    )
+    bank_key: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    # "wrong_answer", "unclear" or "other"
+    reason: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
+class BankRun(Base):
+    """One row = one time the AI wrote questions for the bank: how many it wrote, and how many were good enough."""
+
+    __tablename__ = "bank_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    level: Mapped[int]
+    written: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    kept: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
