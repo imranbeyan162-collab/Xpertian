@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { api, ApiError, type ChallengeSummary, type Connections, type Invitation, type MyPoints, type User } from "../lib/api";
+import { OPEN_FIELDS } from "../lib/fields";
 import { countQuestions, describeChallenge, firstName, formatTimer, greeting, nameOf } from "../lib/format";
 import { ALERT, BIG_PRIMARY_BUTTON, BIG_SECONDARY_BUTTON, HEADLINE, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../lib/styles";
 import { AppHeader } from "./app-header";
@@ -20,7 +21,6 @@ const PHASE_WORDS: Record<ChallengeSummary["phase"], string> = {
 // Your points in the field you play in now, plus the points kept in fields you played before.
 // Fields never add together.
 function PointsSection({ points }: { points: MyPoints }) {
-  const labAt = points.lab_at.toLocaleString("en");
   const current = points.current;
   return (
     <section aria-labelledby="points-title" className="mt-14">
@@ -28,9 +28,11 @@ function PointsSection({ points }: { points: MyPoints }) {
         <h2 id="points-title" className="text-lg font-semibold text-ink">
           Your points
         </h2>
-        <Link href="/profile" className="text-sm font-semibold text-link underline underline-offset-4">
-          Switch field
-        </Link>
+        {OPEN_FIELDS.length > 1 && (
+          <Link href="/profile" className="text-sm font-semibold text-link underline underline-offset-4">
+            Switch field
+          </Link>
+        )}
       </div>
 
       {current ? (
@@ -41,27 +43,10 @@ function PointsSection({ points }: { points: MyPoints }) {
               {current.points.toLocaleString("en")}
             </span>
           </div>
-          <div
-            role="img"
-            aria-label={`${current.points.toLocaleString("en")} of ${labAt} points`}
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-mist"
-          >
-            <div
-              className="h-full rounded-full bg-medal"
-              style={{ width: `${Math.min(100, (current.points / points.lab_at) * 100)}%` }}
-            />
-          </div>
-          <p className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-graphite">
-            <span>
-              {current.played === 0
-                ? "Win challenges in your field to get points."
-                : `${current.played} played, ${current.won} won`}
-            </span>
-            <span>
-              {current.points < points.lab_at
-                ? `${(points.lab_at - current.points).toLocaleString("en")} more to open the AI Lab`
-                : "You've reached the AI Lab. It opens soon."}
-            </span>
+          <p className="mt-2 text-sm text-graphite">
+            {current.played === 0
+              ? "Win challenges to get points."
+              : `${current.played} played, ${current.won} won`}
           </p>
         </div>
       ) : (

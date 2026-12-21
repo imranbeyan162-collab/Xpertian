@@ -72,6 +72,7 @@ function AccountMenu({ user }: { user: User }) {
       await api("/auth/logout", { method: "POST" });
     } finally {
       // A full reload clears everything this person had on screen
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/");
     }
   }

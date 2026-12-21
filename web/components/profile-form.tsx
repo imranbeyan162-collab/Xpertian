@@ -140,7 +140,7 @@ export function ProfileForm() {
               />
             </section>
 
-            <FieldSection initialField={user.field} initialOther={user.field_other} />
+            <FieldSection initialField={user.field} />
 
             <form
               onSubmit={handleSubmit}
@@ -177,7 +177,7 @@ export function ProfileForm() {
                   dir="auto"
                   type="text"
                   maxLength={120}
-                  placeholder="Medical student who loves anatomy"
+                  placeholder="Maths student who loves number theory"
                   value={headline}
                   onChange={(event) => setHeadline(event.target.value)}
                   className={`h-12 ${INPUT}`}
@@ -209,7 +209,7 @@ export function ProfileForm() {
                   id="interests"
                   dir="auto"
                   type="text"
-                  placeholder="Biology, Chess, Python"
+                  placeholder="Geometry, Number theory, Chess"
                   value={interestsText}
                   onChange={(event) => setInterestsText(event.target.value)}
                   className={`h-12 ${INPUT}`}

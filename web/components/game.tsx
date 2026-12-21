@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, ApiError, type GameQuestion, type GameState, type Player } from "../lib/api";
+import { rightNow } from "../lib/clock";
 import { nameOf } from "../lib/format";
 import { ALERT } from "../lib/styles";
 import { Avatar } from "./avatar";
@@ -45,7 +46,7 @@ export function Game({ code, players, questionCount, you }: GameProps) {
   }, [code]);
 
   function markAnswered(questionId: string, chosenIndex: number) {
-    ignoreTapsUntil.current = Date.now() + NEW_QUESTION_PAUSE_MS;
+    ignoreTapsUntil.current = rightNow() + NEW_QUESTION_PAUSE_MS;
     setQuestions((current) =>
       current === null
         ? current
@@ -56,7 +57,7 @@ export function Game({ code, players, questionCount, you }: GameProps) {
   }
 
   async function choose(question: GameQuestion, chosenIndex: number) {
-    if (sending !== null || Date.now() < ignoreTapsUntil.current) {
+    if (sending !== null || rightNow() < ignoreTapsUntil.current) {
       return;
     }
     setSending(chosenIndex);

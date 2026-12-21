@@ -1,5 +1,5 @@
 // web/lib/fields.ts
-// The fields people work in. Each person picks one, and points are counted separately in each.
+// The fields people work in. Points are counted separately in each.
 // The server has the same list in api/app/fields.py.
 
 export type FieldOption = {
@@ -10,6 +10,7 @@ export type FieldOption = {
   label?: string;
 };
 
+// Every field we know by name. Older accounts may still have one that isn't open.
 export const FIELDS: FieldOption[] = [
   { key: "software", name: "Software engineering" },
   { key: "data", name: "Data and AI" },
@@ -24,11 +25,16 @@ export const FIELDS: FieldOption[] = [
   { key: "design", name: "Design" },
 ];
 
-// For people whose field isn't listed yet. They play just for fun until we add it.
-export const OTHER = "other";
+// The fields people can join right now. We start with mathematics, then open programming, then physics.
+// With only one open, the website stops asking people to pick.
+export const OPEN_FIELDS: FieldOption[] = FIELDS.filter((field) => ["math"].includes(field.key));
 
-// The longest text someone can type for a field that isn't listed
-export const MAX_FIELD_OTHER = 60;
+// The field a new account starts with: the only open one, or empty when there's a choice to make
+export const STARTING_FIELD = OPEN_FIELDS.length === 1 ? OPEN_FIELDS[0].key : "";
+
+export function isOpenField(key: string): boolean {
+  return OPEN_FIELDS.some((field) => field.key === key);
+}
 
 // "Medicine and health" for "medicine". Empty for "other", a missing or an unknown field.
 export function fieldName(key: string): string {

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type Syn
 
 import { api, ApiError, type ChallengeRequest, type Difficulty, type PhotoChallengeRequest } from "../lib/api";
 import { BRAND } from "../lib/brand";
-import { fieldName, OTHER } from "../lib/fields";
+import { fieldName, isOpenField } from "../lib/fields";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, LABEL, TEXT_BUTTON } from "../lib/styles";
 import { useCurrentUser } from "../lib/use-current-user";
 import { Icon } from "./icons";
@@ -35,7 +35,7 @@ const TIMERS: Choice<number>[] = [
 ];
 
 // Ideas people can tap to fill in the topic
-const EXAMPLES = ["Algebra basics", "World capitals", "Python for beginners", "Human anatomy", "Spanish vocabulary", "First aid"];
+const EXAMPLES = ["Number theory", "Geometry", "Combinatorics", "Probability", "Inequalities", "Calculus"];
 
 const MAX_PHOTOS = 3;
 // Photos are shrunk to this many pixels on their longest side before sending
@@ -119,21 +119,18 @@ function ChoiceGroup<T extends string | number>({
 
 // Where this challenge's points go: the host's own field, when the topic is part of it
 function FieldNote({ field }: { field: string }) {
-  const name = fieldName(field);
   return (
     <p className="rounded-xl bg-mist px-4 py-3 text-sm leading-relaxed text-ink">
-      {name ? (
+      {isOpenField(field) ? (
         <>
-          Points count in <span className="font-semibold">{name}</span> when the AI finds the topic is part of it. Other
+          Points count in <span className="font-semibold">{fieldName(field)}</span> when the AI finds the topic is part of it. Other
           topics are just for fun.
         </>
-      ) : field === OTHER ? (
-        "Your field isn't on our list yet, so your challenges are just for fun for now."
       ) : (
         <>
           Your challenges are just for fun until you{" "}
-          <Link href="/profile" className="font-semibold text-link underline underline-offset-4">
-            pick your field
+          <Link href="/" className="font-semibold text-link underline underline-offset-4">
+            move to mathematics
           </Link>
           .
         </>
@@ -343,7 +340,7 @@ export function ChallengeForm() {
                   dir="auto"
                   rows={2}
                   maxLength={200}
-                  placeholder="Photosynthesis for beginners"
+                  placeholder="Modular arithmetic for beginners"
                   value={topic}
                   onChange={(event) => {
                     setTopic(event.target.value);

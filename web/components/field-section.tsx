@@ -5,27 +5,19 @@
 import { useState, type SyntheticEvent } from "react";
 
 import { api, ApiError, type FieldChoice, type Profile } from "../lib/api";
-import { fieldName, OTHER } from "../lib/fields";
+import { fieldName, isOpenField, OPEN_FIELDS } from "../lib/fields";
 import { ALERT, PRIMARY_BUTTON } from "../lib/styles";
 import { FieldPicker } from "./field-picker";
 
-// What we say once the switch is saved
-function savedMessage(field: string): string {
-  const name = fieldName(field);
-  return name ? `Saved. You now play for points in ${name}.` : "Saved. You'll play just for fun until we add your field.";
-}
-
-export function FieldSection({ initialField, initialOther }: { initialField: string; initialOther: string }) {
-  const [field, setField] = useState(initialField);
-  const [other, setOther] = useState(initialOther);
+export function FieldSection({ initialField }: { initialField: string }) {
+  const [field, setField] = useState(isOpenField(initialField) ? initialField : "");
   // What the server has now, so the button only wakes up when something changed
-  const [saved, setSaved] = useState<FieldChoice>({ field: initialField, field_other: initialOther });
+  const [saved, setSaved] = useState(initialField);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const cleanOther = field === OTHER ? other.trim() : "";
-  const changed = field !== saved.field || cleanOther !== saved.field_other;
+  const changed = field !== saved;
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,20 +29,24 @@ export function FieldSection({ initialField, initialOther }: { initialField: str
       return;
     }
 
-    const choice: FieldChoice = { field, field_other: cleanOther };
+    const choice: FieldChoice = { field };
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
       const profile = await api<Profile>("/people/me/field", { method: "PUT", body: choice });
-      setSaved({ field: profile.field, field_other: choice.field_other });
-      setOther(choice.field_other);
-      setMessage(savedMessage(profile.field));
+      setSaved(profile.field);
+      setMessage(`Saved. You now play for points in ${fieldName(profile.field)}.`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  // With one open field there's nothing to switch
+  if (OPEN_FIELDS.length < 2) {
+    return null;
   }
 
   return (
@@ -61,14 +57,9 @@ export function FieldSection({ initialField, initialOther }: { initialField: str
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         <FieldPicker
           field={field}
-          other={other}
           onField={(picked) => {
             setField(picked);
             setError(null);
-            setMessage(null);
-          }}
-          onOther={(typed) => {
-            setOther(typed);
             setMessage(null);
           }}
           disabled={busy}

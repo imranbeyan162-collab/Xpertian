@@ -5,6 +5,7 @@ import { Dashboard } from "../components/dashboard";
 import { FieldStep } from "../components/field-step";
 import { Landing } from "../components/landing";
 import { LogoMark } from "../components/logo";
+import { isOpenField } from "../lib/fields";
 import { useCurrentUser } from "../lib/use-current-user";
 
 // The front door: the landing page for visitors, your dashboard once you're logged in
@@ -23,8 +24,8 @@ export default function HomePage() {
   if (user === null) {
     return <Landing />;
   }
-  // Accounts made before fields existed pick one first
-  if (user.field === "") {
+  // Accounts from before we started with mathematics choose an open field first
+  if (!isOpenField(user.field)) {
     return <FieldStep user={user} onDone={setUser} />;
   }
   return <Dashboard user={user} />;

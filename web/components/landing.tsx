@@ -8,7 +8,6 @@ import { useEffect, useState } from "react";
 import { BRAND } from "../lib/brand";
 import { BIG_PRIMARY_BUTTON, BIG_SECONDARY_BUTTON, HEADLINE, SMALL_PRIMARY_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { HeroChallenge } from "./landing-hero";
-import { LabSection } from "./landing-lab";
 import { WaysToPlay } from "./landing-play";
 import { PointsExplainer } from "./landing-points";
 import { Logo } from "./logo";
@@ -16,7 +15,6 @@ import { Logo } from "./logo";
 const SECTIONS = [
   { href: "#play", label: "How to play" },
   { href: "#points", label: "Points" },
-  { href: "#lab", label: "AI Lab" },
 ];
 
 // The top bar stays in reach while you scroll, and gets a soft edge once the page moves under it
@@ -73,8 +71,8 @@ export function Landing() {
           <div className="lg:pt-12">
             <h1 className={`${HEADLINE} text-balance text-[52px] sm:text-[76px] lg:text-[88px]`}>Prove what you know.</h1>
             <p className="mt-7 max-w-[33rem] text-lg leading-relaxed text-graphite sm:text-xl">
-              Challenge friends, or people at your level, in your field and your language. Win points. At 2,000, the AI
-              Lab opens: paid work teaching AI what you know.
+              Mathematics as a live competition. Challenge people from anywhere in the world, race the same clock, and win
+              points with your own thinking.
             </p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
               <Link href="/signup" className={BIG_PRIMARY_BUTTON}>
@@ -85,7 +83,7 @@ export function Landing() {
               </a>
             </div>
             <p className="mt-10 max-w-[33rem] text-sm leading-relaxed text-graphite">
-              Free to play. Software, medicine, law, design and more, in the language you think in.
+              Free to play, in the language you think in. Programming opens next, then physics.
             </p>
           </div>
 
@@ -97,7 +95,7 @@ export function Landing() {
             <WaysToPlay
               heading={
                 <h2 id="play-title" className={`${HEADLINE} max-w-xl text-balance text-4xl sm:text-6xl`}>
-                  Play with anyone, in any field.
+                  Your thinking against theirs.
                 </h2>
               }
             />
@@ -116,16 +114,15 @@ export function Landing() {
               </p>
               <dl className="mt-12 grid max-w-md gap-7">
                 <div className="border-t border-rule pt-4">
-                  <dt className="text-[15px] font-semibold text-ink">Scored in your field</dt>
+                  <dt className="text-[15px] font-semibold text-ink">Mathematics counts</dt>
                   <dd className="mt-1 text-[15px] leading-relaxed text-graphite">
-                    Doctors compete with doctors, engineers with engineers. Switch fields later and each keeps its own
-                    points.
+                    Points come from mathematics. You can make a challenge about anything else too, just for fun.
                   </dd>
                 </div>
                 <div className="border-t border-rule pt-4">
                   <dt className="text-[15px] font-semibold text-ink">Fair matches</dt>
                   <dd className="mt-1 text-[15px] leading-relaxed text-graphite">
-                    You play people within 100 points of you.
+                    Points only count when everyone in the challenge is close in points.
                   </dd>
                 </div>
                 <div className="border-t border-rule pt-4">
@@ -140,13 +137,7 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="lab" aria-labelledby="lab-title" className="contrast scroll-mt-16">
-          <div className="mx-auto w-full max-w-6xl px-5 py-24 sm:px-8 lg:py-32">
-            <LabSection />
-          </div>
-        </section>
-
-        <section aria-labelledby="start-title">
+        <section aria-labelledby="start-title" className="border-t border-rule">
           <div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-8 px-5 py-24 sm:px-8 md:flex-row md:items-end md:justify-between lg:py-32">
             <h2 id="start-title" className={`${HEADLINE} max-w-2xl text-balance text-4xl sm:text-6xl`}>
               Your first challenge takes a minute.

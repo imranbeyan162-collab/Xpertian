@@ -4,7 +4,7 @@
    The page, the text and the lines come as one set. "brand" is the colour of the main button and of what
    you have picked; "link" is the colour of links. Other colours only appear when they mean something:
    red = live or almost out of time, green = correct or online, gold = first place.
-   "medal" is the one bright colour, and it only ever marks value: points you win and the AI Lab. */
+   "medal" is the one bright colour, and it only ever marks value: points you win. */
 @theme {
   --color-paper: #ffffff; /* the page */
   --color-panel: #ffffff; /* cards, menus and boxes that sit on the page */

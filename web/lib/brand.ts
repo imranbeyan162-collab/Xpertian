@@ -5,5 +5,5 @@ export const BRAND = {
   name: "Xpertia",
   tagline: "Prove what you know.",
   description:
-    "Challenge friends, or people at your level, in your field and your language. Win points. At 2,000, the AI Lab opens: paid work teaching AI what you know.",
+    "Mathematics as a live competition. Challenge people from anywhere in the world, race the same clock, and win points with your own thinking.",
 } as const;

@@ -1,7 +1,7 @@
 {
   "name": "Xpertia",
   "short_name": "Xpertia",
-  "description": "Type a topic in any language, or take a photo of a test. The AI writes the questions and hides the answers. Everyone races the same clock.",
+  "description": "Mathematics as a live competition. Challenge people from anywhere in the world, race the same clock, and win points with your own thinking.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

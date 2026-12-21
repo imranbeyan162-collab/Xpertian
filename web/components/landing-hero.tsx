@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { rightNow } from "../lib/clock";
 import { formatClock, ordinal } from "../lib/format";
 import { useCountUp } from "../lib/motion";
 import { pointsByPlace } from "../lib/points";
@@ -12,28 +13,33 @@ import { BIG_PRIMARY_BUTTON, PRIMARY_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { Icon } from "./icons";
 import { Face, PointsChip, type Tint } from "./landing-parts";
 
-const SECONDS = 10;
-const OPTIONS = ["Ag", "Au", "Gd", "Go"];
+const SECONDS = 20;
+const OPTIONS = ["6", "7", "9", "11"];
 const ANSWER = 1;
 const LETTERS = ["A", "B", "C", "D"];
 
+// The maths reads left to right in every language. The marks around it keep it in one piece inside Arabic.
+const maths = (text: string) => `\u2066${text}\u2069`;
+const GIVEN = maths("x + 1/x = 3");
+const ASKED = maths("x² + 1/x²");
+
 // The same question in a few of the languages people play in
 const LANGUAGES = [
-  { code: "en", name: "English", text: "What is the chemical symbol for gold?" },
-  { code: "am", name: "አማርኛ", text: "የወርቅ ኬሚካዊ ምልክት ምንድን ነው?" },
-  { code: "ar", name: "العربية", text: "ما الرمز الكيميائي للذهب؟" },
-  { code: "hi", name: "हिन्दी", text: "सोने का रासायनिक प्रतीक क्या है?" },
-  { code: "sw", name: "Kiswahili", text: "Alama ya kemikali ya dhahabu ni ipi?" },
+  { code: "en", name: "English", text: `If ${GIVEN}, what is ${ASKED}?` },
+  { code: "am", name: "አማርኛ", text: `${GIVEN} ከሆነ፣ ${ASKED} ስንት ነው?` },
+  { code: "ar", name: "العربية", text: `إذا كان ${GIVEN}، فما قيمة ${ASKED}؟` },
+  { code: "hi", name: "हिन्दी", text: `यदि ${GIVEN} है, तो ${ASKED} का मान क्या है?` },
+  { code: "sw", name: "Kiswahili", text: `Ikiwa ${GIVEN}, ${ASKED} ni ngapi?` },
 ];
 
 type Player = { name: string; short: string; tint: Tint; you: boolean; right: boolean; at: number | null };
 
 // The other four players: how many seconds they take, and whether they get it right
 const RIVALS: Player[] = [
-  { name: "Lina Tesfaye", short: "Lina", tint: "sand", you: false, right: true, at: 3.1 },
-  { name: "Omar Haddad", short: "Omar", tint: "sky", you: false, right: true, at: 5.4 },
-  { name: "Sara Ahmed", short: "Sara", tint: "rose", you: false, right: false, at: 2.6 },
-  { name: "Kenji Sato", short: "Kenji", tint: "sage", you: false, right: true, at: 8.2 },
+  { name: "Lina Tesfaye", short: "Lina", tint: "sand", you: false, right: true, at: 7.4 },
+  { name: "Omar Haddad", short: "Omar", tint: "sky", you: false, right: true, at: 11.2 },
+  { name: "Sara Ahmed", short: "Sara", tint: "rose", you: false, right: false, at: 5.3 },
+  { name: "Kenji Sato", short: "Kenji", tint: "sage", you: false, right: true, at: 16.8 },
 ];
 
 const POINTS = pointsByPlace(RIVALS.length + 1);
@@ -121,7 +127,7 @@ export function HeroChallenge() {
       return;
     }
     setChosen(index);
-    setYourTime(Math.max(0.1, Math.round(((Date.now() - startedAt) / 1000) * 10) / 10));
+    setYourTime(Math.max(0.1, Math.round(((rightNow() - startedAt) / 1000) * 10) / 10));
     setPhase("finishing");
   }
 
@@ -168,7 +174,7 @@ export function HeroChallenge() {
             )}
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-graphite">
-            <span>Science</span>
+            <span>Mathematics</span>
             <span>5 players</span>
             <span className="inline-flex items-center gap-1.5">
               <PointsChip points={POINTS[0]} size="sm" />

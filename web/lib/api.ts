@@ -12,15 +12,12 @@ export type User = {
   avatar_url: string | null;
   // Your field, like "medicine", or "other". Empty until you pick one.
   field: string;
-  // What you typed when your field isn't listed
-  field_other: string;
   created_at: string;
 };
 
 // Picking or switching your field
 export type FieldChoice = {
   field: string;
-  field_other: string;
 };
 
 // How another person relates to you
@@ -191,8 +188,6 @@ export type FieldPoints = {
 };
 
 export type MyPoints = {
-  // Points needed in a field to open the AI Lab for it
-  lab_at: number;
   // Your field now, like "medicine", or "other". Empty until you pick one.
   field: string;
   // Your points in it, 0 if you haven't played yet. Null when your field doesn't give points.
