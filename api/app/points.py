@@ -1,15 +1,17 @@
 # api/app/points.py
-"""Points: each place in a challenge wins or loses points, counted separately in every field.
+"""Points: each place in a challenge wins or loses points, counted separately in every topic.
 
-The rule (the website shows the same one):
-- First place wins 5 points for every player: 10 against one person, 50 against nine.
-- Each place below wins 10 fewer. The bottom half loses the same amounts, and the middle place
-  gets 0 when the number of players is odd.
+The rule (the website shows the same one, and shared/points-table.json has examples):
+- How much a win is worth depends on your own points: at the start you climb fast and lose nothing,
+  and from 2,000 on, what you win comes from the people you beat.
+- Against one person you win or lose that amount once. In a bigger group it's shared out by place:
+  first of ten wins it 5 times, last of ten loses it 5 times, and the middle gets about nothing.
 - Players who tie share the points of their places. Nobody goes below 0.
 """
 
 import uuid
 from datetime import datetime, timedelta, timezone
+from fractions import Fraction
 from itertools import combinations
 
 from fastapi import APIRouter, Depends
@@ -18,28 +20,28 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_user
-from app.bank import learn, level_of_group
-from app.clock import clock
+from app.bank import learn, level_for
+from app.clock import clock, finished_at
 from app.database import get_db
-from app.fields import FIELDS, OPEN_FIELDS, field_name
+from app.fields import OPEN_FIELDS, TOPICS, field_name, topic_name
 from app.models import Challenge, FieldScore, Participant, PointsEntry, User
-from app.schemas import FieldOut, MyFieldPoints, MyPointsOut
+from app.schemas import FieldOut, MyPointsOut, MyTopicPoints
 
 MIN_PLAYERS = 2
 MAX_PLAYERS = 10
-# Everyone must be within this many points of the middle of the group
-CLOSE_RANGE = 100
+# What a win and a loss are worth against one other person: (below this many points, win, loss)
+AMOUNTS = ((1000, 100, 0), (2000, 50, 25), (None, 25, 25))
+# Points only count when nobody is further apart than this
+MOST_APART = 400
 # The same two people can play this many point challenges together in a day
 DAILY_PAIR_LIMIT = 3
 
-FROM_PHOTO = "Just for fun: it was made from a photo, so whoever made it may know the answers."
 OWN_TOPIC = "Just for fun: points only come from Xpertia's own questions."
-NO_FIELD = "Just for fun: it isn't in a field that gives points."
-TOO_EASY = "Just for fun: these questions are below your level."
+NO_TOPIC = "Just for fun: this topic doesn't give points."
 MIXED = "Just for fun: points need everyone here to have {field} as their field."
 TOO_FEW = "Points count once at least 2 people play."
 TOO_MANY = "Just for fun: points count for 2 to 10 players."
-TOO_FAR = "Just for fun: the players' points are too far apart."
+TOO_FAR = f"Just for fun: your points are more than {MOST_APART} apart."
 TOO_OFTEN = "Just for fun: some of you have already played 3 point challenges together today."
 
 router = APIRouter(prefix="/points", tags=["points"])
@@ -48,35 +50,48 @@ router = APIRouter(prefix="/points", tags=["points"])
 # ---------- The rule, with no database ----------
 
 
-def points_by_place(players: int) -> list[int]:
-    """Points for each place, first to last.
-    2 players: +10 -10. 5 players: +25 +15 0 -15 -25. 10 players: +50 ... +10, -10 ... -50."""
+def shares_by_place(players: int) -> list[Fraction]:
+    """How many times the amount each place wins or loses, first to last.
+    2 players: 1, -1. 5 players: 2.5, 1.5, 0, -1.5, -2.5. 10 players: 5 ... 1, -1 ... -5."""
     count = max(MIN_PLAYERS, min(MAX_PLAYERS, players))
     winners = count // 2
-    top = 5 * count
-    points = []
+    top = Fraction(count, 2)
+    shares = []
     for place in range(1, count + 1):
         from_bottom = count + 1 - place
         if place <= winners:
-            points.append(top - 10 * (place - 1))
+            shares.append(top - (place - 1))
         elif from_bottom <= winners:
-            points.append(-(top - 10 * (from_bottom - 1)))
+            shares.append(-(top - (from_bottom - 1)))
         else:
-            points.append(0)
-    return points
+            shares.append(Fraction(0))
+    return shares
 
 
-def shared_points(tie_keys: list) -> list[int]:
-    """Points for players in their final order. Neighbours with the same tie key
-    finished level, so they share the points of the places they cover."""
-    table = points_by_place(len(tie_keys))
-    result = [0] * len(tie_keys)
+def worth(share: Fraction, points: int) -> int:
+    """What this share is worth to someone with this many points."""
+    win, loss = next((win, loss) for up_to, win, loss in AMOUNTS if up_to is None or points < up_to)
+    size = abs(share) * (win if share > 0 else loss)
+    rounded = int(size + Fraction(1, 2))
+    return rounded if share > 0 else -rounded
+
+
+def points_by_place(players: int, points: int) -> list[int]:
+    """What each place is worth to someone with this many points, first to last."""
+    return [worth(share, points) for share in shares_by_place(players)]
+
+
+def shared_places(tie_keys: list) -> list[Fraction]:
+    """The shares for players in their final order. Neighbours with the same tie key
+    finished level, so they split the places they cover."""
+    table = shares_by_place(len(tie_keys))
+    result = [Fraction(0)] * len(tie_keys)
     start = 0
     while start < len(tie_keys):
         end = start
         while end + 1 < len(tie_keys) and tie_keys[end + 1] == tie_keys[start]:
             end += 1
-        share = round(sum(table[start : end + 1]) / (end - start + 1))
+        share = sum(table[start : end + 1]) / (end - start + 1)
         for index in range(start, end + 1):
             result[index] = share
         start = end + 1
@@ -97,27 +112,22 @@ def busiest_pair(entries: list[tuple], players: list) -> int:
 
 
 def decide(
-    source: str, field: str, player_fields: list[str], scores: list[int], pair_count: int, chosen_level: int = 0
+    source: str, topic: str, player_fields: list[str], scores: list[int], pair_count: int
 ) -> tuple[bool, str]:
     """Whether a challenge gives points, and if not, why.
-    player_fields are the players' own fields, and scores their points in the challenge's field.
-    chosen_level is the level the host picked, or 0 for the players' own level."""
-    if source == "photo":
-        return False, FROM_PHOTO
+    player_fields are the players' own fields, and scores their points in the challenge's topic."""
     if source != "bank":
         return False, OWN_TOPIC
-    if field not in OPEN_FIELDS:
-        return False, NO_FIELD
+    if topic not in TOPICS:
+        return False, NO_TOPIC
     if len(player_fields) < MIN_PLAYERS:
         return False, TOO_FEW
     if len(player_fields) > MAX_PLAYERS:
         return False, TOO_MANY
-    if any(player_field != field for player_field in player_fields):
-        return False, MIXED.format(field=field_name(field))
-    if max(scores) - min(scores) > 2 * CLOSE_RANGE:
+    if any(player_field != TOPICS[topic].field for player_field in player_fields):
+        return False, MIXED.format(field=field_name(TOPICS[topic].field))
+    if max(scores) - min(scores) > MOST_APART:
         return False, TOO_FAR
-    if 0 < chosen_level < level_of_group(scores):
-        return False, TOO_EASY
     if pair_count >= DAILY_PAIR_LIMIT:
         return False, TOO_OFTEN
     return True, ""
@@ -126,13 +136,13 @@ def decide(
 # ---------- With the database ----------
 
 
-def scores_of(db: Session, field: str, user_ids: list) -> dict:
-    """Each person's points in a field. People who never played it have 0."""
-    if not user_ids or field not in FIELDS:
+def scores_of(db: Session, topic: str, user_ids: list) -> dict:
+    """Each person's points in a topic. People who never played it have 0."""
+    if not user_ids or topic not in TOPICS:
         return {}
     rows = db.execute(
         select(FieldScore.user_id, FieldScore.points).where(
-            FieldScore.field == field, FieldScore.user_id.in_(user_ids)
+            FieldScore.field == topic, FieldScore.user_id.in_(user_ids)
         )
     ).all()
     return {user_id: points for user_id, points in rows}
@@ -143,9 +153,7 @@ def check_points(db: Session, challenge: Challenge) -> tuple[bool, str]:
     user_ids = [participant.user_id for participant in challenge.participants]
     player_fields = [participant.user.field for participant in challenge.participants]
     # Check everything that needs no database first
-    quick = decide(
-        challenge.source, challenge.field, player_fields, [0] * len(user_ids), 0, challenge.level
-    )
+    quick = decide(challenge.source, challenge.field, player_fields, [0] * len(user_ids), 0)
     if not quick[0]:
         return quick
     scores = scores_of(db, challenge.field, user_ids)
@@ -161,20 +169,16 @@ def check_points(db: Session, challenge: Challenge) -> tuple[bool, str]:
         player_fields,
         [scores.get(user_id, 0) for user_id in user_ids],
         busiest_pair([(row[0], row[1]) for row in entries], user_ids),
-        challenge.level,
     )
 
 
 def final_order(challenge: Challenge) -> list[tuple[Participant, tuple]]:
     """Players from first to last, each with a key that is equal when two players tied.
-    Most right answers wins; on a tie, whoever finished answering first. No answers means last."""
+    Most right answers wins; on a tie, whoever needed less time."""
     rows = []
     for participant in challenge.participants:
         correct = sum(1 for answer in participant.answers if answer.is_correct)
-        last = max((answer.answered_at for answer in participant.answers), default=None)
-        # Sort no-answer players after everyone, using a moment far in the future
-        when = last.timestamp() if last is not None else float("inf")
-        rows.append((participant, (correct, when)))
+        rows.append((participant, (correct, finished_at(challenge, participant).timestamp())))
     rows.sort(key=lambda row: (-row[1][0], row[1][1], row[0].user.username))
     return rows
 
@@ -199,9 +203,9 @@ def settle(db: Session, challenge_id) -> None:
 
     if challenge.gives_points:
         order = final_order(challenge)
-        changes = shared_points([key for _, key in order])
+        shares = shared_places([key for _, key in order])
         user_ids = sorted(participant.user_id for participant, _ in order)
-        # Make sure everyone has a row for this field, then lock the rows in a fixed order
+        # Make sure everyone has a row for this topic, then lock the rows in a fixed order
         db.execute(
             insert(FieldScore)
             .values(
@@ -222,10 +226,10 @@ def settle(db: Session, challenge_id) -> None:
             )
         }
         winning_key = order[0][1]
-        for place, ((participant, key), change) in enumerate(zip(order, changes), start=1):
+        for place, ((participant, key), share) in enumerate(zip(order, shares), start=1):
             row = rows[participant.user_id]
             before = row.points
-            row.points = max(0, before + change)
+            row.points = max(0, before + worth(share, before))
             row.played += 1
             if key == winning_key:
                 row.won += 1
@@ -290,26 +294,27 @@ def my_points(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Your points in your field now, plus the points you kept in other fields you played before.
-    Every field keeps its own points: they're never added together."""
+    """Your points and level in every topic of your field, plus points you kept from other fields.
+    Every topic keeps its own points: they're never added together."""
     settle_my_finished(db, user)
     rows = {row.field: row for row in db.scalars(select(FieldScore).where(FieldScore.user_id == user.id))}
 
-    def points_in(key: str) -> MyFieldPoints:
+    def points_in(key: str) -> MyTopicPoints:
         row = rows.get(key)
-        return MyFieldPoints(
+        points = row.points if row else 0
+        return MyTopicPoints(
             key=key,
-            name=field_name(key),
-            points=row.points if row else 0,
+            name=topic_name(key),
+            points=points,
+            level=level_for(points),
             played=row.played if row else 0,
             won=row.won if row else 0,
         )
 
-    others = [
-        points_in(key) for key, row in rows.items() if key != user.field and key in FIELDS and row.played > 0
-    ]
+    mine = [key for key, topic in TOPICS.items() if topic.field == user.field]
+    others = [points_in(key) for key, row in rows.items() if key not in mine and topic_name(key) and row.played > 0]
     return MyPointsOut(
         field=user.field,
-        current=points_in(user.field) if user.field in FIELDS else None,
-        others=sorted(others, key=lambda field: (-field.points, field.name)),
+        topics=[points_in(key) for key in mine],
+        others=sorted(others, key=lambda topic: (-topic.points, topic.name)),
     )

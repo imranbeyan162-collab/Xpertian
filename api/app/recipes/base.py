@@ -8,6 +8,8 @@ from math import gcd
 from random import Random
 
 TOP_LEVEL = 10
+# A recipe that never finds fitting numbers has a mistake in it. It stops here instead of freezing the server.
+MAX_DRAWS = 100_000
 AREAS = ("Numbers", "Algebra", "Geometry", "Counting", "Chance")
 
 
@@ -41,6 +43,20 @@ def recipe(key: str, area: str, lowest: int, highest: int):
         return build
 
     return add
+
+
+def redraw(build):
+    """For recipes where some numbers don't fit together, like a triangle that can't exist.
+    The recipe returns nothing then, and we draw again."""
+
+    def until_it_fits(rng, step):
+        for _ in range(MAX_DRAWS):
+            drawn = build(rng, step)
+            if drawn is not None:
+                return drawn
+        raise RuntimeError(f"{build.__name__} found no numbers that fit.")
+
+    return until_it_fits
 
 
 def make(key: str, level: int, rng: Random) -> Made:

@@ -80,6 +80,7 @@ class Challenge(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     title: Mapped[str] = mapped_column(String(120))
+    # The most time one player can take: the clocks of all the questions together. A guess until the start.
     duration_seconds: Mapped[int]
     # The short code people type or click to join, like "K7MQ2X"
     join_code: Mapped[str] = mapped_column(String(8), unique=True, index=True)
@@ -93,9 +94,9 @@ class Challenge(Base):
     # Not used any more. Only questions from our bank give points now.
     fits_field: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     # Where the questions come from: "bank" (ours, picked at the start), "topic" (the AI wrote them
-    # about the host's own topic) or "photo" (read off someone's paper)
+    # about the host's own topic) or, in older challenges, "photo"
     source: Mapped[str] = mapped_column(String(20), default="topic", server_default="topic")
-    # For the bank: the level of the questions, 1 to 10. 0 means "the players' own level".
+    # For the bank: the level of the questions, 1 to 10. It follows from the players' points and is set at the start.
     level: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     # For the bank: how many questions to pick when the host presses Start
     planned_count: Mapped[int] = mapped_column(default=0, server_default=text("0"))
@@ -149,6 +150,8 @@ class Question(Base):
     correct_index: Mapped[int | None] = mapped_column(nullable=True)
     # The right number, like "3/4", when players type their answer
     answer: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    # How long each player gets for it. 0 in older challenges, which had one clock for everything.
+    seconds: Mapped[int] = mapped_column(default=0, server_default="0")
     # Which bank item it came from. Empty for questions about the host's own topic.
     bank_key: Mapped[str] = mapped_column(String(80), default="", server_default="")
 
@@ -196,7 +199,7 @@ class Answer(Base):
     question_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("questions.id", ondelete="CASCADE"), index=True
     )
-    # The option they picked, or the number they typed
+    # The option they picked, or the number they typed. Both empty when they passed or ran out of time.
     chosen_index: Mapped[int | None] = mapped_column(nullable=True)
     typed: Mapped[str] = mapped_column(String(40), default="", server_default="")
     is_correct: Mapped[bool]

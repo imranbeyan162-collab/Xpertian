@@ -41,5 +41,4 @@ def test_the_checker_never_sees_the_writers_answers(asked):
 
 def test_the_ai_is_always_told_to_write_in_english(asked):
     ai.generate_quiz("Sums", 4, "easy")
-    ai_was_asked_to_write = [asked[0][0]["content"], ai.READER_RULES]
-    assert all("Always write the title, the questions and the options in English" in rules for rules in ai_was_asked_to_write)
+    assert "Always write the title, the questions and the options in English" in asked[0][0]["content"]

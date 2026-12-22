@@ -19,7 +19,9 @@ from app.bank import (
     step_size,
 )
 from app.database import SessionLocal
-from app.models import BankItem, Question, SeenQuestion, User
+from app.fields import TOPICS
+from app.models import BankItem, Challenge, Question, SeenQuestion, User
+from app.recipes import RECIPES
 
 
 @pytest.fixture
@@ -51,26 +53,55 @@ def test_points_decide_the_level():
 def test_2000_and_5000_points_never_share_a_level(players):
     write(20, 5), write(20, 10)
     with SessionLocal() as db:
-        middle = [q.difficulty for _ in range(15) for q in pick_questions(db, players, level_for(2000), 10)]
-        top = [q.difficulty for _ in range(15) for q in pick_questions(db, players, level_for(5000), 10)]
+        middle = [q.difficulty for _ in range(15) for q in pick_questions(db, "math", players, level_for(2000), 10)]
+        top = [q.difficulty for _ in range(15) for q in pick_questions(db, "math", players, level_for(5000), 10)]
     assert 4 <= min(middle) and max(middle) <= 6
     assert min(top) >= 9
 
 
+@pytest.mark.parametrize("topic", TOPICS)
 @pytest.mark.parametrize("level", range(1, 11))
-def test_a_game_has_ten_different_kinds_of_question(players, level):
+def test_a_game_has_ten_different_kinds_of_question(players, topic, level):
     with SessionLocal() as db:
         for _ in range(3):
-            picked = pick_questions(db, players, level, 10)
+            picked = pick_questions(db, topic, players, level, 10)
             kinds = [question.key.split(":")[0] for question in picked]
             assert len(picked) == len(set(kinds)) == 10
             assert [q.difficulty for q in picked] == sorted(q.difficulty for q in picked)
+            # Every one of them really is at this level
+            assert all(q.difficulty == level for q in picked)
+
+
+def areas_of(picked) -> Counter:
+    return Counter(RECIPES[question.key.split(":")[0]].area for question in picked)
+
+
+@pytest.mark.parametrize("level", range(1, 11))
+def test_geometry_has_only_geometry(players, level):
+    with SessionLocal() as db:
+        assert areas_of(pick_questions(db, "geometry", players, level, 20)) == {"Geometry": 20}
+
+
+@pytest.mark.parametrize("level", range(1, 11))
+def test_mixed_maths_stays_mixed(players, level):
+    """Geometry has the most kinds of questions by far, and still gets no more than its share."""
+    with SessionLocal() as db:
+        for _ in range(5):
+            areas = areas_of(pick_questions(db, "math", players[:1], level, 10))
+            assert len(areas) >= 3 and areas["Geometry"] <= 4, areas
+
+
+def test_written_questions_never_get_into_geometry(players):
+    write(20, 9)
+    with SessionLocal() as db:
+        assert areas_of(pick_questions(db, "geometry", players, 9, 10)) == {"Geometry": 10}
 
 
 # ---------- Never twice ----------
 
 
-def test_nobody_sees_a_question_twice(players):
+@pytest.mark.parametrize("topic", TOPICS)
+def test_nobody_sees_a_question_twice(players, topic):
     maya, omar = players
     seen: dict = {maya: Counter(), omar: Counter()}
     rng = Random(1)
@@ -78,7 +109,7 @@ def test_nobody_sees_a_question_twice(players):
         for game in range(60):
             # Sometimes alone, sometimes together: a shared game must be new for both
             room = [[maya, omar], [maya], [omar]][game % 3]
-            texts = [question.text for question in pick_questions(db, room, 1, 10, rng)]
+            texts = [question.text for question in pick_questions(db, topic, room, 1, 10, rng)]
             remember(db, room, texts)
             for person in room:
                 seen[person].update(texts)
@@ -97,7 +128,7 @@ def test_a_small_recipe_that_runs_out_is_skipped(players, monkeypatch):
     with SessionLocal() as db:
         remember(db, players[:1], ["Only one"])
         for _ in range(5):
-            picked = pick_questions(db, players, 1, 10)
+            picked = pick_questions(db, "math", players, 1, 10)
             assert len(picked) == 10 and "Only one" not in [question.text for question in picked]
 
 
@@ -107,7 +138,8 @@ def test_a_real_game_remembers_what_its_players_saw(sign_up):
     for _ in range(4):
         code = maya.create_challenge(count=10)
         assert maya.post(f"/play/{code}/start").status_code == 200
-        texts += [question["text"] for question in maya.get(f"/play/{code}/game").json()["questions"]]
+        with SessionLocal() as db:
+            texts += [question.text for question in db.query(Challenge).filter_by(join_code=code).one().questions]
     assert len(set(texts)) == 40
     with SessionLocal() as db:
         assert db.query(SeenQuestion).count() == 40
@@ -134,13 +166,13 @@ def test_pressing_start_twice_at_once_picks_one_set(sign_up):
 def test_written_questions_are_shared_once_and_never_shown_to_someone_alone(players):
     texts = set(write(12, 9))
     with SessionLocal() as db:
-        alone = pick_questions(db, players[:1], 9, 10)
+        alone = pick_questions(db, "math", players[:1], 9, 10)
         assert not texts & {question.text for question in alone}
 
-        first = pick_questions(db, players, 9, 10)
+        first = pick_questions(db, "math", players, 9, 10)
         assert {question.text for question in first} <= texts
         remember(db, players[:1], [question.text for question in first])
-        second = {question.text for question in pick_questions(db, players, 9, 10)}
+        second = {question.text for question in pick_questions(db, "math", players, 9, 10)}
         assert len(second & texts) == 2 and not second & {question.text for question in first}
 
 
@@ -153,13 +185,13 @@ def test_two_people_reporting_a_written_question_removes_it(room, monkeypatch):
     code, (maya, omar) = room("maya", "omar")
     monkeypatch.setattr(play, "pick_questions", lambda *_: [Picked(key, f"{text}{n}", "7", 5) for n in range(3)])
     maya.post(f"/play/{code}/start")
-    questions = maya.get(f"/play/{code}/game").json()["questions"]
-    report = {"question_id": questions[0]["id"], "reason": "wrong_answer"}
+    report = {"question_id": maya.game(code)["current"]["id"], "reason": "wrong_answer"}
     assert maya.post(f"/play/{code}/report", report).status_code == 409
 
     for person in (maya, omar):
-        for question in questions:
+        while question := person.game(code)["current"]:
             person.post(f"/play/{code}/answer", {"question_id": question["id"], "typed": "7"})
+    questions = maya.game(code)["questions"]
 
     def retired():
         with SessionLocal() as db:
@@ -220,7 +252,8 @@ def test_a_finished_game_teaches_the_bank_once(sign_up):
     maya.post(f"/play/{code}/start")
     with SessionLocal() as db:
         answers = {str(question.id): question.answer for question in db.query(Question)}
-    for number, question in enumerate(maya.get(f"/play/{code}/game").json()["questions"]):
+    for number in range(5):
+        question = maya.game(code)["current"]
         typed = answers[question["id"]] if number < 3 else "-987654"
         assert maya.post(f"/play/{code}/answer", {"question_id": question["id"], "typed": typed}).status_code == 200
     for _ in range(3):

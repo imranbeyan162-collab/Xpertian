@@ -127,6 +127,6 @@ def test_an_older_account_can_move_to_mathematics(sign_up):
 
     assert maya.put("/people/me/field", {"field": "math"}).json()["field_name"] == "Mathematics"
     points = maya.get("/points/me").json()
-    assert points["current"]["points"] == 0
+    assert [(topic["name"], topic["points"], topic["level"]) for topic in points["topics"]] == [("Geometry", 0, 1), ("Mixed maths", 0, 1)]
     # What they won before is still there
     assert [(field["key"], field["points"]) for field in points["others"]] == [("software", 40)]

@@ -32,8 +32,9 @@ os.environ["LIVEKIT_API_SECRET"] = secrets.token_hex(32)
 from app import challenges, play, security  # noqa: E402
 from app.ai import GeneratedQuestion  # noqa: E402
 from app.bank import Picked, add_recipes  # noqa: E402
+from app.clock import GRACE_SECONDS  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
-from app.models import Challenge  # noqa: E402
+from app.models import Challenge, FieldScore, User  # noqa: E402
 from tests.helpers import Person  # noqa: E402
 
 # The last safety check: the tests empty every table, so they must only ever see the throwaway database
@@ -77,7 +78,7 @@ def pretend_ai(monkeypatch):
 def easy_questions(monkeypatch):
     """The bank hands out "What is 1 + 1?", "What is 2 + 2?" and so on, so tests know the answers."""
 
-    def pick(db, user_ids, level, count):
+    def pick(db, topic, user_ids, level, count):
         return [Picked("percent_of:1", f"What is ${n} + {n}$?", str(2 * n), 1.0) for n in range(1, count + 1)]
 
     monkeypatch.setattr(play, "pick_questions", pick)
@@ -92,9 +93,9 @@ def sign_up():
 @pytest.fixture
 def room(sign_up, easy_questions):
     """Make a waiting room with these people in it. The first one is the host.
-    With a topic, the AI writes the questions. Without one, they come from the bank."""
+    With one of our topics the questions come from the bank. With any other, the AI writes them."""
 
-    def build(*names: str, topic: str | None = None):
+    def build(*names: str, topic: str = "math"):
         people = [sign_up(name) for name in names]
         host = people[0]
         code = host.create_challenge(topic)
@@ -108,13 +109,46 @@ def room(sign_up, easy_questions):
 
 
 @pytest.fixture
-def run_out_the_clock():
-    """Move a challenge's start into the past, so its time is up."""
+def let_time_pass():
+    """Move a running challenge into the past, as if this many seconds went by."""
+
+    def wait(code: str, seconds: float):
+        with SessionLocal() as db:
+            challenge = db.query(Challenge).filter_by(join_code=code).one()
+            challenge.started_at -= timedelta(seconds=seconds)
+            for participant in challenge.participants:
+                for answer in participant.answers:
+                    answer.answered_at -= timedelta(seconds=seconds)
+            db.commit()
+
+    return wait
+
+
+@pytest.fixture
+def run_out_the_clock(let_time_pass):
+    """Let so much time pass that every question is over for everyone."""
 
     def expire(code: str):
         with SessionLocal() as db:
-            challenge = db.query(Challenge).filter_by(join_code=code).one()
-            challenge.started_at -= timedelta(seconds=challenge.duration_seconds + 1)
-            db.commit()
+            questions = db.query(Challenge).filter_by(join_code=code).one().questions
+            seconds = sum(question.seconds + GRACE_SECONDS for question in questions)
+        let_time_pass(code, seconds + 1)
 
     return expire
+
+
+@pytest.fixture
+def give_points():
+    """Give someone points in a topic, as if they had won them: give_points("maya", "geometry", 1200)"""
+
+    def give(username: str, topic: str, points: int):
+        with SessionLocal() as db:
+            user = db.query(User).filter_by(username=username).one()
+            score = db.query(FieldScore).filter_by(user_id=user.id, field=topic).one_or_none()
+            if score is None:
+                score = FieldScore(user_id=user.id, field=topic, played=1, won=1)
+                db.add(score)
+            score.points = points
+            db.commit()
+
+    return give

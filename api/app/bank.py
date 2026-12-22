@@ -9,12 +9,15 @@ Two kinds of things are in the bank:
 import hashlib
 import math
 import random
+from collections import Counter
 from dataclasses import dataclass
 
 from sqlalchemy import case, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.clock import seconds_for
+from app.fields import TOPICS
 from app.models import BankItem, Challenge, Question, SeenQuestion
 from app.numbers import write_number
 from app.recipes import RECIPES, TOP_LEVEL, make
@@ -41,6 +44,16 @@ class Picked:
     difficulty: float
 
 
+@dataclass(frozen=True)
+class Near:
+    """A recipe that could be used in a game, and how many levels away from the players it is."""
+
+    name: str
+    step: int
+    difficulty: float
+    distance: int
+
+
 # ---------- Levels ----------
 
 
@@ -61,7 +74,12 @@ def add_recipes(db: Session) -> None:
     """Make sure every recipe is in the bank at each of its levels. Safe to run again and again:
     what the bank has learned is kept."""
     rows = [
-        {"key": f"{recipe.key}:{level}", "maker": "code", "area": recipe.area, "difficulty": float(level)}
+        {
+            "key": f"{recipe.key}:{level}",
+            "maker": "code",
+            "area": recipe.area,
+            "difficulty": float(level),
+        }
         for recipe in RECIPES.values()
         for level in range(recipe.lowest, recipe.highest + 1)
     ]
@@ -84,13 +102,14 @@ def seen_among(db: Session, user_ids: list, marks: list[str]) -> set[str]:
     return set(db.scalars(select(SeenQuestion.mark).where(tuple_(SeenQuestion.user_id, SeenQuestion.mark).in_(pairs))))
 
 
-def pick_written(db: Session, user_ids: list, level: int, count: int) -> list[Picked]:
-    """Written questions near this level that nobody in the room has seen."""
-    if count <= 0:
+def pick_written(db: Session, topic: str, user_ids: list, level: int, count: int) -> list[Picked]:
+    """Written questions near this level that nobody in the room has seen. Only mixed maths has them."""
+    if count <= 0 or TOPICS[topic].area:
         return []
     items = db.scalars(
         select(BankItem)
-        .where(BankItem.maker != "code", BankItem.retired.is_(False), func.abs(BankItem.difficulty - level) <= 1)
+        .where(BankItem.maker != "code", BankItem.retired.is_(False))
+        .where(func.abs(BankItem.difficulty - level) <= 1)
         .where(
             ~select(SeenQuestion.mark)
             # The part of the key after "ai:" is the question's fingerprint
@@ -103,26 +122,44 @@ def pick_written(db: Session, user_ids: list, level: int, count: int) -> list[Pi
     return [Picked(item.key, item.text, item.answer, item.difficulty) for item in items]
 
 
-def pick_made(db: Session, user_ids: list, level: int, count: int, rng: random.Random) -> list[Picked]:
+def mix_areas(items: list[Near], used: Counter) -> list[Near]:
+    """Put the recipes in an order where every area gets its turn, whichever area has the most recipes.
+    used says how many questions each area already has in this game."""
+    turns = Counter(used)
+    order = []
+    for item in items:
+        area = RECIPES[item.name].area
+        turns[area] += 1
+        order.append((item.distance, turns[area]))
+    return [item for _, item in sorted(zip(order, items), key=lambda pair: pair[0])]
+
+
+def pick_made(db: Session, topic: str, user_ids: list, level: int, count: int, rng: random.Random) -> list[Picked]:
     """New questions from recipes near this level. Each recipe is used once per game, unless the game
     asks for more questions than there are recipes nearby."""
     if count <= 0:
         return []
-    items = db.execute(
+    only = TOPICS[topic].area
+    rows = db.execute(
         select(BankItem.key, BankItem.difficulty).where(BankItem.maker == "code", BankItem.retired.is_(False))
     ).all()
-    ready = [(key.split(":"), difficulty) for key, difficulty in items]
-    ready = [(name, int(step), difficulty) for (name, step), difficulty in ready if name in RECIPES]
+    ready = []
+    for key, difficulty in rows:
+        name, step = key.split(":")
+        if name in RECIPES and (not only or RECIPES[name].area == only):
+            now_at = max(1, min(TOP_LEVEL, round(difficulty)))
+            ready.append(Near(name, int(step), difficulty, abs(now_at - level)))
 
     picked: list[Picked] = []
     texts: set[str] = set()
     used: set[str] = set()
+    areas: Counter = Counter()
     reach = 0
     for _ in range(MAX_ROUNDS):
         if len(picked) >= count:
             break
         # Start with this level, then look one level further away each time we run short
-        near = [item for item in ready if abs(max(1, min(TOP_LEVEL, round(item[2]))) - level) <= reach and item[0] not in used]
+        near = [item for item in ready if item.distance <= reach and item.name not in used]
         if not near:
             if reach >= TOP_LEVEL:
                 used.clear()
@@ -131,39 +168,42 @@ def pick_made(db: Session, user_ids: list, level: int, count: int, rng: random.R
             reach += 1
             continue
         rng.shuffle(near)
-        near.sort(key=lambda item: abs(round(item[2]) - level))
-        # One recipe can be there at two levels. Use it once.
-        chosen = list({name: (name, step, difficulty) for name, step, difficulty in reversed(near)}.values())[::-1]
-        chosen = chosen[: count - len(picked)]
+        near.sort(key=lambda item: item.distance)
+        # One recipe can be there at two levels. Use it once, at the nearest one.
+        once = list({item.name: item for item in reversed(near)}.values())[::-1]
+        chosen = mix_areas(once, areas)[: count - len(picked)]
 
         # Make one of each and ask the database which ones somebody has seen. Those get eight more tries,
         # and if every one of them is seen too, that recipe has run out for these players.
-        used.update(name for name, _, _ in chosen)
+        used.update(item.name for item in chosen)
         for tries in (1, 8):
-            versions = {item: [make(item[0], item[1], rng) for _ in range(tries)] for item in chosen}
+            versions = {item: [make(item.name, item.step, rng) for _ in range(tries)] for item in chosen}
             seen = seen_among(db, user_ids, [mark_of(made.text) for some in versions.values() for made in some])
             again = []
-            for (name, step, difficulty), some in versions.items():
+            for item, some in versions.items():
                 new = next((made for made in some if mark_of(made.text) not in seen | texts), None)
                 if new is None:
-                    again.append((name, step, difficulty))
+                    again.append(item)
                     continue
                 texts.add(mark_of(new.text))
-                picked.append(Picked(f"{name}:{step}", new.text, write_number(new.answer), difficulty))
+                areas[RECIPES[item.name].area] += 1
+                picked.append(Picked(f"{item.name}:{item.step}", new.text, write_number(new.answer), item.difficulty))
             chosen = again
             if not chosen:
                 break
     return picked
 
 
-def pick_questions(db: Session, user_ids: list, level: int, count: int, rng: random.Random | None = None) -> list[Picked]:
-    """The questions for one game, easiest first. Nobody in user_ids has seen any of them."""
+def pick_questions(
+    db: Session, topic: str, user_ids: list, level: int, count: int, rng: random.Random | None = None
+) -> list[Picked]:
+    """The questions for one game about this topic, easiest first. Nobody in user_ids has seen any of them."""
     rng = rng or random.SystemRandom()
     # Someone playing alone gets questions from recipes only. Written ones are rare, so they're kept for real games,
     # and nobody can open an empty room to look through them.
     share = WRITTEN_SHARE.get(level, 0) if len(user_ids) > 1 else 0
-    picked = pick_written(db, user_ids, level, round(count * share))
-    picked += pick_made(db, user_ids, level, count - len(picked), rng)
+    picked = pick_written(db, topic, user_ids, level, round(count * share))
+    picked += pick_made(db, topic, user_ids, level, count - len(picked), rng)
     return sorted(picked, key=lambda question: question.difficulty)
 
 
@@ -227,7 +267,7 @@ def learn(db: Session, challenge: Challenge) -> None:
 
     pushes: dict[str, list[tuple[float, bool]]] = {}
     for participant in challenge.participants:
-        # Questions left empty when the clock stopped don't count
+        # Passing and running out of time count as wrong. Questions nobody was there for have no answer at all.
         answers = {
             answer.question_id: answer.is_correct
             for answer in participant.answers
@@ -255,6 +295,14 @@ def learn(db: Session, challenge: Challenge) -> None:
 def questions_from(picked: list[Picked]) -> list[Question]:
     """The rows for a challenge's questions."""
     return [
-        Question(position=position, text=one.text, options=[], correct_index=None, answer=one.answer, bank_key=one.key)
+        Question(
+            position=position,
+            text=one.text,
+            options=[],
+            correct_index=None,
+            answer=one.answer,
+            seconds=seconds_for(one.difficulty, one.text),
+            bank_key=one.key,
+        )
         for position, one in enumerate(picked)
     ]

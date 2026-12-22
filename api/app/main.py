@@ -44,6 +44,7 @@ UPGRADES = [
     "ALTER TABLE questions ALTER COLUMN correct_index DROP NOT NULL",
     "ALTER TABLE answers ADD COLUMN IF NOT EXISTS typed VARCHAR(40) NOT NULL DEFAULT ''",
     "ALTER TABLE answers ALTER COLUMN chosen_index DROP NOT NULL",
+    "ALTER TABLE questions ADD COLUMN IF NOT EXISTS seconds INTEGER NOT NULL DEFAULT 0",
 ]
 with engine.begin() as connection:
     for upgrade in UPGRADES:

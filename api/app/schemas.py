@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
-from app.fields import OPEN_FIELDS
+from app.fields import OPEN_FIELDS, TOPICS
 
 # ---------- Fields ----------
 
@@ -136,12 +136,18 @@ TopicText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2
 
 
 class ChallengeFromBank(BaseModel):
-    """What a person sends to play with our own questions. They're picked when the host presses Start."""
+    """What a person sends to play with our own questions. They're picked when the host presses Start,
+    at the level of the players' points. Nobody picks a level."""
 
+    topic: str = Field(max_length=30)
     question_count: int = Field(ge=3, le=20)
-    duration_seconds: int = Field(ge=30, le=3600)
-    # 1 to 10, or 0 for the players' own level
-    level: int = Field(default=0, ge=0, le=10)
+
+    @field_validator("topic")
+    @classmethod
+    def open_topic(cls, topic: str) -> str:
+        if topic not in TOPICS:
+            raise ValueError("That topic isn't open yet.")
+        return topic
 
 
 class ChallengeGenerate(BaseModel):
@@ -149,19 +155,6 @@ class ChallengeGenerate(BaseModel):
 
     topic: TopicText
     question_count: int = Field(ge=3, le=20)
-    difficulty: Literal["easy", "medium", "hard"]
-    duration_seconds: int = Field(ge=30, le=3600)
-
-
-# One photo: JPEG bytes written as base64 text. About 4 million characters is 3 MB.
-PhotoText = Annotated[str, StringConstraints(min_length=100, max_length=4_200_000)]
-
-
-class ChallengeFromPhotos(BaseModel):
-    """What a person sends to have the AI build a challenge from photos of a paper."""
-
-    photos: list[PhotoText] = Field(min_length=1, max_length=3)
-    duration_seconds: int = Field(ge=30, le=3600)
 
 
 class ChallengeSummary(BaseModel):
@@ -178,9 +171,9 @@ class ChallengeSummary(BaseModel):
     # "waiting" before the start, "live" while it runs, "finished" after
     phase: str
     question_count: int
-    # Where the questions come from: "bank", "topic" or "photo"
+    # Where the questions come from: "bank" or "topic". Older ones can say "photo".
     source: str = "topic"
-    # The field it counts for, or empty for a challenge made from a photo
+    # The topic it counts for, like "geometry", or empty for one about the host's own topic
     field: str = ""
     created_at: datetime
 
@@ -232,7 +225,7 @@ class InvitationAccepted(BaseModel):
 
 
 class PlayerOut(BaseModel):
-    """One player in the room, and how many questions they have answered."""
+    """One player in the room, and how many questions they have behind them."""
 
     username: str
     display_name: str
@@ -247,7 +240,10 @@ class LobbyOut(BaseModel):
     join_code: str
     # "draft" = waiting in the lobby, "live" = being played, "finished" = it's over
     status: str
+    # The most time one player can take for all the questions together
     duration_seconds: int
+    # About how long each question gets
+    seconds_each: int
     question_count: int
     host: str
     host_name: str
@@ -255,17 +251,17 @@ class LobbyOut(BaseModel):
     # The username of the person asking
     you: str
     players: list[PlayerOut]
-    # Only set once the challenge has started
+    # The most time it can still take until everyone is through. Only set once the challenge has started.
     seconds_left: int | None
     # The host's connections, so they can invite them. Empty for everyone else.
     invitable: list[InvitableOut]
-    # The field it counts for, in words, like "Medicine". Empty when there is none.
-    field_name: str
+    # The topic it counts for, in words, like "Geometry". Empty when there is none.
+    topic_name: str
     # Whether it gives points: before the start, if it started now; after the start, for good
     points_on: bool
     # Why it's just for fun, when it is
     points_note: str
-    # What each place wins or loses with the players in the room now. Empty when it's just for fun.
+    # What each place wins or loses for you, with the players in the room now. Empty when it's just for fun.
     points_by_place: list[int]
     # The level of the questions, 1 to 10. 0 when they aren't from our bank.
     level: int = 0
@@ -279,11 +275,13 @@ class VoicePass(BaseModel):
 
 
 class AnswerIn(BaseModel):
-    """A player's answer to one question: the option they picked, or the number they typed."""
+    """A player's answer to the question in front of them: the option they picked, or the number they typed.
+    Or a pass, when they don't know it or their time ran out."""
 
     question_id: uuid.UUID
     chosen_index: int | None = Field(default=None, ge=0, le=9)
     typed: str | None = Field(default=None, max_length=40)
+    passed: bool = False
 
 
 class ReportIn(BaseModel):
@@ -325,17 +323,26 @@ class RankRow(BaseModel):
 
 
 class GameOut(BaseModel):
-    """The game as one player sees it."""
+    """The game as one player sees it. While it runs, that's only the one question in front of them."""
 
     status: str
-    seconds_left: int
-    questions: list[GameQuestion]
+    question_count: int = 0
+    # The question in front of you and its number, from 1. Empty once you're through, and after the end.
+    current: GameQuestion | None = None
+    number: int = 0
+    # The clock of that question: how long it gets, and how much of that is left
+    question_seconds: int = 0
+    question_seconds_left: float = 0
+    # The most time until everyone is through
+    seconds_left: int = 0
+    # All the questions with their answers. Empty until the challenge is finished.
+    questions: list[GameQuestion] = []
     # Empty until the challenge is finished
-    ranking: list[RankRow]
-    field_name: str = ""
+    ranking: list[RankRow] = []
+    topic_name: str = ""
     points_on: bool = False
     points_note: str = ""
-    # Your points in this field after the challenge. Only set once points were given.
+    # Your points in this topic after the challenge. Only set once points were given.
     your_total: int | None = None
 
 
@@ -349,22 +356,23 @@ class FieldOut(BaseModel):
     name: str
 
 
-class MyFieldPoints(BaseModel):
-    """Your points in one field."""
+class MyTopicPoints(BaseModel):
+    """Your points in one topic, and the level that comes with them."""
 
     key: str
     name: str
     points: int
+    level: int
     played: int
     won: int
 
 
 class MyPointsOut(BaseModel):
-    """Your points: in your field now, and in fields you played before. They're never added together."""
+    """Your points in every topic. They're never added together."""
 
     # Your field now, like "medicine", or "other". Empty until you pick one.
     field: str
-    # Your points in it, 0 if you haven't played yet. None when your field doesn't give points.
-    current: MyFieldPoints | None
-    # Points you kept in other fields you played before, most first
-    others: list[MyFieldPoints]
+    # The topics of your field, with 0 points where you haven't played yet. Empty when your field isn't open.
+    topics: list[MyTopicPoints]
+    # Points you kept from other fields you played before, most first
+    others: list[MyTopicPoints]

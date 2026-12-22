@@ -11,7 +11,7 @@ A recipe covers a few levels, from 1 (easiest) to 10. Write one like this:
 
 step is 0 at the recipe's lowest level and goes up by one per level. Maths goes between $ signs."""
 
-from app.recipes import easy, hard, middle  # noqa: F401  (importing them adds their recipes to the list)
+from app.recipes import easy, geometry_easy, geometry_hard, hard, middle  # noqa: F401  (importing them adds their recipes to the list)
 from app.recipes.base import AREAS, RECIPES, TOP_LEVEL, Made, Recipe, make
 
 __all__ = ["AREAS", "RECIPES", "TOP_LEVEL", "Made", "Recipe", "make"]

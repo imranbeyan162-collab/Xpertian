@@ -6,46 +6,69 @@ from pathlib import Path
 
 import pytest
 
-from app.points import DAILY_PAIR_LIMIT, busiest_pair, decide, points_by_place, shared_points
+from app.points import DAILY_PAIR_LIMIT, MOST_APART, busiest_pair, decide, points_by_place, shared_places, worth
 
 # The website draws the same table, and its tests read this same file
 TABLE = json.loads((Path(__file__).parents[2] / "shared" / "points-table.json").read_text(encoding="utf-8"))
 
 
-def check(source="bank", field="math", fields=("math", "math"), scores=(0, 0), pair=0, level=0):
-    return decide(source, field, list(fields), list(scores), pair, level)[0]
+def check(source="bank", topic="geometry", fields=("math", "math"), scores=(0, 0), pair=0):
+    return decide(source, topic, list(fields), list(scores), pair)[0]
+
+
+def changes(tie_keys: list, scores: list[int]) -> list[int]:
+    return [worth(share, points) for share, points in zip(shared_places(tie_keys), scores)]
 
 
 def test_the_table_matches_the_shared_file():
-    assert {str(players): points_by_place(players) for players in range(2, 11)} == TABLE
+    assert TABLE == {
+        str(points): {str(players): points_by_place(players, points) for players in range(2, 11)} for points in (0, 1000, 2000)
+    }
 
 
-def test_a_tie_shares_the_points():
-    assert shared_points(["a", "a"]) == [0, 0]
-    assert shared_points(["a", "b", "b", "c"]) == [20, 0, 0, -20]
+@pytest.mark.parametrize(
+    ("points", "win", "loss"),
+    [(0, 100, 0), (999, 100, 0), (1000, 50, -25), (1999, 50, -25), (2000, 25, -25), (9000, 25, -25)],
+)
+def test_you_climb_fast_at_first_and_slowly_later(points, win, loss):
+    assert points_by_place(2, points) == [win, loss]
+
+
+def test_your_own_points_decide_what_a_game_is_worth_to_you():
+    assert changes(["winner", "loser"], [900, 1100]) == [100, -25]
+    assert changes(["winner", "loser"], [1100, 900]) == [50, 0]
+
+
+def test_from_2000_what_you_win_comes_from_the_others():
+    for players in range(2, 11):
+        assert sum(points_by_place(players, 2000)) == 0
+
+
+def test_a_tie_shares_the_places():
+    assert changes(["a", "a"], [2000, 2000]) == [0, 0]
+    assert changes(["a", "b", "b", "c"], [2000] * 4) == [50, 0, 0, -50]
+    assert changes(["a", "a", "b"], [0] * 3) == [75, 75, 0]
 
 
 def test_a_fair_challenge_gives_points():
-    assert check()
-    # Harder questions than your level are fine
-    assert check(level=9) and check(level=5, scores=(2000, 2100))
+    assert check() and check(topic="math")
+    assert check(scores=(2000, 2000 + MOST_APART))
 
 
 @pytest.mark.parametrize(
     "unfair",
     [
-        {"source": "photo"},
-        {"field": ""},
-        {"field": "software", "fields": ("software", "software")},
+        {"topic": ""},
+        {"topic": "software", "fields": ("software", "software")},
         {"source": "topic"},
-        {"level": 4, "scores": (2000, 2100)},
         {"fields": ("math",), "scores": (0,)},
         {"fields": ("math",) * 11, "scores": (0,) * 11},
         {"fields": ("math", "science")},
-        {"scores": (0, 201)},
+        {"scores": (1000, 2000)},
+        {"scores": (0, MOST_APART + 1)},
         {"pair": DAILY_PAIR_LIMIT},
     ],
-    ids=["photo", "no field", "closed field", "own topic", "too easy", "alone", "crowd", "mixed fields", "far apart", "too often"],
+    ids=["no topic", "closed topic", "own topic", "alone", "crowd", "mixed fields", "1000 and 2000", "just too far", "too often"],
 )
 def test_these_are_just_for_fun(unfair):
     assert not check(**unfair)
@@ -56,9 +79,6 @@ def test_the_busiest_pair_is_found():
     assert busiest_pair(entries, ["maya", "omar", "lina"]) == 2
 
 
-@pytest.mark.xfail(reason="Known hole. Chunk 3 replaces points with a rating that fake accounts can't feed.")
+@pytest.mark.xfail(reason="Known hole until the fair play step: new accounts have nothing to lose, so someone can make fake ones to climb on.")
 def test_beating_your_own_fake_accounts_creates_no_points():
-    """Nine new accounts at 0 lose on purpose. They have nothing to lose, so the points come from nowhere."""
-    before = [0] * 10
-    after = [max(0, points + change) for points, change in zip(before, shared_points(list(range(10))))]
-    assert sum(after) == sum(before)
+    assert sum(changes(list(range(10)), [0] * 10)) == 0

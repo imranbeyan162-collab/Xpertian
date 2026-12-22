@@ -5,6 +5,7 @@ import secrets
 
 from fastapi.testclient import TestClient
 
+from app.fields import TOPICS
 from app.main import app
 
 PASSWORD = secrets.token_urlsafe(12)
@@ -45,22 +46,31 @@ class Person:
         assert self.post(f"/people/u/{other.username}/connect").status_code == 200
         assert other.post(f"/people/u/{self.username}/accept").json()["relation"] == "connected"
 
-    def create_challenge(self, topic: str | None = None, count: int = QUESTIONS, level: int = 0) -> str:
-        """Make a challenge, walk into its waiting room and return its code."""
-        body = {"question_count": count, "duration_seconds": 60}
-        if topic is None:
-            response = self.post("/challenges/from-bank", body | {"level": level})
-        else:
-            response = self.post("/challenges/generate", body | {"topic": topic, "difficulty": "easy"})
+    def create_challenge(self, topic: str = "math", count: int = QUESTIONS) -> str:
+        """Make a challenge, walk into its waiting room and return its code.
+        The topic is one of ours, like "geometry", or anything else for the AI to write about."""
+        door = "from-bank" if topic in TOPICS else "generate"
+        response = self.post(f"/challenges/{door}", {"topic": topic, "question_count": count})
         assert response.status_code == 201, response.text
         code = response.json()["join_code"]
         assert self.post("/play/join", {"code": code}).status_code == 200
         return code
 
     def answer(self, code: str, right: int):
-        """Answer every question, getting this many of them right."""
-        for number, question in enumerate(self.get(f"/play/{code}/game").json()["questions"]):
-            assert self.send(code, question, number < right).status_code == 200
+        """Answer every question, one after the other, getting this many of them right."""
+        game = self.game(code)
+        while game["current"]:
+            response = self.send(code, game["current"], game["number"] <= right)
+            assert response.status_code == 200, response.text
+            game = response.json()
+
+    def game(self, code: str) -> dict:
+        response = self.get(f"/play/{code}/game")
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def skip(self, code: str, question: dict):
+        return self.post(f"/play/{code}/answer", {"question_id": question["id"], "passed": True})
 
     def send(self, code: str, question: dict, right: bool = True):
         """Answer one of the pretend questions, where question number n is "What is n + n?" """
@@ -72,5 +82,5 @@ class Person:
             body["typed"] = str(answer if right else answer + 1)
         return self.post(f"/play/{code}/answer", body)
 
-    def points(self) -> int:
-        return self.get("/points/me").json()["current"]["points"]
+    def points(self, topic: str = "math") -> int:
+        return next(mine["points"] for mine in self.get("/points/me").json()["topics"] if mine["key"] == topic)

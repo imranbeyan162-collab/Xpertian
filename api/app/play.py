@@ -8,11 +8,11 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_user
 from app.bank import level_of_group, pick_questions, questions_from, remember
-from app.clock import clock
+from app.clock import clock, finished_at, progress, seconds_to_choose, time_left, turn_of, usual_seconds
 from app.database import get_db
-from app.fields import field_name
+from app.fields import topic_name
 from app.invitations import find_invitation, invitable_for, send_invitation
-from app.models import Answer, BankItem, Challenge, Participant, QuestionReport, User
+from app.models import Answer, BankItem, Challenge, Participant, Question, QuestionReport, User
 from app.numbers import read_number
 from app.people import find_user
 from app.points import check_points, entries_for, points_by_place, scores_of, settle
@@ -34,8 +34,6 @@ router = APIRouter(prefix="/play", tags=["play"])
 
 MAX_PLAYERS = 100
 POINTS_PER_CORRECT = 100
-# Used to sort players who never answered after everyone who did
-FAR_FUTURE = datetime.max.replace(tzinfo=timezone.utc)
 # A written question is taken out of the bank once this many players report it
 REPORTS_TO_RETIRE = 2
 DAILY_REPORTS = 30
@@ -60,6 +58,11 @@ def find_challenge(code: str, db: Session) -> Challenge:
     return challenge
 
 
+def is_pass(answer: Answer) -> bool:
+    """Whether they passed on the question or ran out of time, instead of answering."""
+    return answer.chosen_index is None and not answer.typed
+
+
 def find_player(challenge: Challenge, user: User) -> Participant | None:
     for participant in challenge.participants:
         if participant.user_id == user.id:
@@ -77,8 +80,9 @@ def require_player(challenge: Challenge, user: User) -> Participant:
 
 
 def level_of(challenge: Challenge, db: Session) -> int:
-    """The level of the questions: the one the host picked, or the level of the people in the room."""
-    if challenge.source != "bank" or challenge.level:
+    """The level of the questions. Until the start it follows the points of the people in the room,
+    and then it's fixed. Nobody can choose it."""
+    if challenge.source != "bank" or challenge.status != "draft":
         return challenge.level
     scores = scores_of(db, challenge.field, [participant.user_id for participant in challenge.participants])
     return level_of_group([scores.get(participant.user_id, 0) for participant in challenge.participants])
@@ -93,12 +97,22 @@ def describe(challenge: Challenge, user: User, db: Session) -> LobbyOut:
         points_on, points_note = check_points(db, challenge)
     else:
         points_on, points_note = bool(challenge.gives_points), challenge.points_note
+    level = level_of(challenge, db)
+    my_points = scores_of(db, challenge.field, [user.id]).get(user.id, 0) if points_on else 0
+    now = datetime.now(timezone.utc)
+    count = challenge.question_count
+    if challenge.source == "bank" and current_status == "draft":
+        # The questions aren't picked yet, so this follows the level of whoever is in the room
+        most_seconds = usual_seconds(level) * count
+    else:
+        most_seconds = challenge.duration_seconds
     return LobbyOut(
         title=challenge.title,
         join_code=challenge.join_code,
         status=current_status,
-        duration_seconds=challenge.duration_seconds,
-        question_count=challenge.question_count,
+        duration_seconds=most_seconds,
+        seconds_each=round(most_seconds / max(1, count) / 5) * 5,
+        question_count=count,
         host=challenge.owner.username,
         host_name=challenge.owner.display_name,
         is_host=is_host,
@@ -108,29 +122,28 @@ def describe(challenge: Challenge, user: User, db: Session) -> LobbyOut:
                 username=participant.user.username,
                 display_name=participant.user.display_name,
                 avatar_url=participant.user.avatar_url,
-                answered=len(participant.answers),
+                answered=progress(challenge, participant, now),
             )
             for participant in challenge.participants
         ],
         seconds_left=seconds_left,
         # Only the host needs the invite list, and only before the start
         invitable=invitable_for(db, challenge) if is_host and current_status == "draft" else [],
-        field_name=field_name(challenge.field),
+        topic_name=topic_name(challenge.field),
         points_on=points_on,
         points_note=points_note,
-        points_by_place=points_by_place(len(challenge.participants)) if points_on else [],
-        level=level_of(challenge, db),
+        points_by_place=points_by_place(len(challenge.participants), my_points) if points_on else [],
+        level=level,
     )
 
 
 def build_ranking(challenge: Challenge, changes: dict | None = None) -> list[RankRow]:
-    """Most correct answers wins. On a tie, whoever finished answering first wins.
+    """Most correct answers wins. On a tie, whoever needed less time wins.
     changes says how each player's points moved, by user id, when the challenge gave points."""
     rows = []
     for participant in challenge.participants:
         correct = sum(1 for answer in participant.answers if answer.is_correct)
-        last_answer = max((answer.answered_at for answer in participant.answers), default=FAR_FUTURE)
-        rows.append((correct, last_answer, participant))
+        rows.append((correct, finished_at(challenge, participant), participant))
     rows.sort(key=lambda row: (-row[0], row[1], row[2].user.username))
 
     return [
@@ -140,7 +153,7 @@ def build_ranking(challenge: Challenge, changes: dict | None = None) -> list[Ran
             avatar_url=participant.user.avatar_url,
             score=correct * POINTS_PER_CORRECT,
             correct=correct,
-            answered=len(participant.answers),
+            answered=sum(1 for answer in participant.answers if not is_pass(answer)),
             points_change=changes.get(participant.user_id) if changes else None,
         )
         for correct, _, participant in rows
@@ -226,7 +239,7 @@ def start(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Start the timer for everyone. Only the host can do this, and only once."""
+    """Open the first question for everyone. Only the host can do this, and only once."""
     challenge = find_challenge(code, db)
     if challenge.owner_id != user.id:
         raise HTTPException(
@@ -244,7 +257,7 @@ def start(
     if challenge.source == "bank":
         players = [participant.user_id for participant in challenge.participants]
         challenge.level = level_of(challenge, db)
-        picked = pick_questions(db, players, challenge.level, challenge.planned_count)
+        picked = pick_questions(db, challenge.field, players, challenge.level, challenge.planned_count)
         if len(picked) < challenge.planned_count:
             db.rollback()
             raise HTTPException(
@@ -252,6 +265,10 @@ def start(
             )
         challenge.questions = questions_from(picked)
         remember(db, players, [question.text for question in picked])
+    for question in challenge.questions:
+        # Challenges made before every question had its own clock
+        question.seconds = question.seconds or seconds_to_choose("medium", question.text, question.options)
+    challenge.duration_seconds = sum(question.seconds for question in challenge.questions)
     challenge.status = "live"
     challenge.started_at = datetime.now(timezone.utc)
     db.commit()
@@ -282,79 +299,97 @@ def voice(
     return VoicePass(url=url, token=token)
 
 
+def as_seen(question: Question, answer: Answer | None = None, finished: bool = False, reported: bool = False) -> GameQuestion:
+    """A question for one player. What's right is only included once the challenge is finished."""
+    return GameQuestion(
+        id=question.id,
+        text=question.text,
+        options=question.options,
+        your_answer=answer.chosen_index if answer else None,
+        your_typed=(answer.typed or None) if answer else None,
+        correct_index=question.correct_index if finished else None,
+        correct_answer=(question.answer or None) if finished else None,
+        got_it=bool(answer and answer.is_correct) if finished else None,
+        reported=reported,
+    )
+
+
+def running_game(challenge: Challenge, participant: Participant) -> GameOut:
+    """The one question in front of this player, and nothing about the ones that come later."""
+    current_status, seconds_left = clock(challenge)
+    reply = GameOut(status=current_status, question_count=len(challenge.questions), seconds_left=seconds_left or 0)
+    if current_status != "live":
+        return reply
+    now = datetime.now(timezone.utc)
+    turn = turn_of(challenge, participant, now)
+    if turn.index < len(challenge.questions):
+        question = challenge.questions[turn.index]
+        reply.current = as_seen(question)
+        reply.number = turn.index + 1
+        reply.question_seconds = question.seconds
+        reply.question_seconds_left = round(time_left(challenge, turn, now), 2)
+    return reply
+
+
 @router.get("/{code}/game", response_model=GameOut)
 def game(
     code: str,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """The questions for one player. The right answers and the ranking
-    are only included once the challenge is finished."""
+    """The game for one player: the question in front of them while it runs, and afterwards all the
+    questions with their answers and the ranking."""
     challenge = find_challenge(code, db)
     participant = require_player(challenge, user)
 
-    current_status, seconds_left = clock(challenge)
+    current_status, _ = clock(challenge)
     if current_status == "draft":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="The challenge hasn't started yet."
         )
-    finished = current_status == "finished"
-    entries = {}
-    if finished:
-        # Hand out the points (only the first request really does it), then read what happened
-        if challenge.settled_at is None:
-            settle(db, challenge.id)
-            challenge = find_challenge(code, db)
-            participant = require_player(challenge, user)
-        entries = entries_for(db, challenge.id)
-    my_answers = {answer.question_id: answer for answer in participant.answers}
+    if current_status == "live":
+        return running_game(challenge, participant)
+
+    # Hand out the points (only the first request really does it), then read what happened
+    if challenge.settled_at is None:
+        settle(db, challenge.id)
+        challenge = find_challenge(code, db)
+        participant = require_player(challenge, user)
+    entries = entries_for(db, challenge.id)
     mine = entries.get(user.id)
-    reported: set = set()
-    if finished:
-        reported = set(
-            db.scalars(
-                select(QuestionReport.question_id).where(
-                    QuestionReport.user_id == user.id,
-                    QuestionReport.question_id.in_([question.id for question in challenge.questions]),
-                )
+    my_answers = {answer.question_id: answer for answer in participant.answers}
+    reported = set(
+        db.scalars(
+            select(QuestionReport.question_id).where(
+                QuestionReport.user_id == user.id,
+                QuestionReport.question_id.in_([question.id for question in challenge.questions]),
             )
         )
-
-    def as_seen(question) -> GameQuestion:
-        answer = my_answers.get(question.id)
-        return GameQuestion(
-            id=question.id,
-            text=question.text,
-            options=question.options,
-            your_answer=answer.chosen_index if answer else None,
-            your_typed=(answer.typed or None) if answer else None,
-            correct_index=question.correct_index if finished else None,
-            correct_answer=(question.answer or None) if finished else None,
-            got_it=bool(answer and answer.is_correct) if finished else None,
-            reported=question.id in reported,
-        )
-
+    )
     return GameOut(
-        status=current_status,
-        seconds_left=seconds_left or 0,
-        questions=[as_seen(question) for question in challenge.questions],
-        ranking=build_ranking(challenge, {key: entry.change for key, entry in entries.items()}) if finished else [],
-        field_name=field_name(challenge.field),
+        status="finished",
+        question_count=len(challenge.questions),
+        questions=[
+            as_seen(question, my_answers.get(question.id), finished=True, reported=question.id in reported)
+            for question in challenge.questions
+        ],
+        ranking=build_ranking(challenge, {key: entry.change for key, entry in entries.items()}),
+        topic_name=topic_name(challenge.field),
         points_on=bool(challenge.gives_points),
         points_note=challenge.points_note,
         your_total=mine.total if mine is not None else None,
     )
 
 
-@router.post("/{code}/answer")
+@router.post("/{code}/answer", response_model=GameOut)
 def answer(
     code: str,
     data: AnswerIn,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Lock in one answer. It is marked here on the server, and the reply
-    never says whether it was right, so nobody can use it to cheat."""
+    """Lock in the answer to the question in front of you, or pass, and get the next question. It is marked
+    here on the server, and the reply never says whether it was right, so nobody can use it to cheat."""
     challenge = find_challenge(code, db)
     participant = require_player(challenge, user)
 
@@ -365,17 +400,27 @@ def answer(
         )
     if current_status == "finished":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Time's up.")
-
-    question = next((q for q in challenge.questions if q.id == data.question_id), None)
-    if question is None:
+    if all(question.id != data.question_id for question in challenge.questions):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="That question isn't part of this challenge.",
         )
-    if question.options:
+
+    now = datetime.now(timezone.utc)
+    turn = turn_of(challenge, participant, now)
+    question = challenge.questions[turn.index] if turn.index < len(challenge.questions) else None
+    if question is None or question.id != data.question_id:
+        # Too late, answered already, or not open yet
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That question isn't open.")
+
+    chosen, typed, right = None, "", False
+    if data.passed:
+        pass
+    elif question.options:
         if data.chosen_index is None or data.chosen_index >= len(question.options):
             raise HTTPException(status_code=422, detail="Pick one of the options.")
-        typed, right = "", data.chosen_index == question.correct_index
+        chosen = data.chosen_index
+        right = chosen == question.correct_index
     else:
         typed = (data.typed or "").strip()
         number = read_number(typed)
@@ -383,23 +428,17 @@ def answer(
             raise HTTPException(status_code=422, detail="Type a number, like 12, 3/4 or 0.5.")
         right = number == read_number(question.answer)
 
-    db.add(
-        Answer(
-            participant_id=participant.id,
-            question_id=question.id,
-            chosen_index=data.chosen_index if question.options else None,
-            typed=typed,
-            is_correct=right,
-        )
+    participant.answers.append(
+        # Our own clock, the same one that decides when a question closes
+        Answer(question_id=question.id, chosen_index=chosen, typed=typed, is_correct=right, answered_at=now)
     )
+    reply = running_game(challenge, participant)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="You already answered this question."
-        ) from None
-    return {"saved": True}
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That question isn't open.") from None
+    return reply
 
 
 @router.post("/{code}/report")

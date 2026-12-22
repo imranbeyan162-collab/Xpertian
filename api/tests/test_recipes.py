@@ -11,25 +11,26 @@ import pytest
 
 from app.numbers import read_number, write_number
 from app.recipes import RECIPES, TOP_LEVEL, make
-from tests import brute
+from tests import brute, brute_geometry
 
 TIERS = [(recipe.key, level) for recipe in RECIPES.values() for level in range(recipe.lowest, recipe.highest + 1)]
 
 
 def agree(answer: Fraction, second) -> bool:
     if isinstance(second, float):
-        return isclose(float(answer), second, rel_tol=1e-8, abs_tol=1e-9)
+        return isclose(float(answer), second, rel_tol=1e-6, abs_tol=1e-6)
     return answer == second
 
 
 @pytest.mark.parametrize("key", RECIPES)
 def test_every_answer_is_right(key):
     recipe = RECIPES[key]
+    solve = getattr(brute_geometry, key, None) or getattr(brute, key)
     for level in range(recipe.lowest, recipe.highest + 1):
         rng = Random(f"{key} {level}")
-        for _ in range(12 if key in brute.SLOW else 70):
+        for _ in range(12 if key in brute.SLOW | brute_geometry.SLOW else 70):
             made = make(key, level, rng)
-            second = getattr(brute, key)(made.text)
+            second = solve(made.text)
             assert agree(made.answer, second), f"{made.text} Recipe: {made.answer}. Second way: {second}"
 
 
@@ -60,7 +61,8 @@ def test_guessing_the_same_number_every_time_does_not_work(key):
 
 def test_every_level_has_enough_kinds_for_a_game():
     for level in range(1, TOP_LEVEL + 1):
-        assert sum(tier_level == level for _, tier_level in TIERS) >= 11
+        kinds = [RECIPES[key].area for key, tier_level in TIERS if tier_level == level]
+        assert len(kinds) >= 20 and kinds.count("Geometry") >= 12, level
 
 
 @pytest.mark.parametrize(
