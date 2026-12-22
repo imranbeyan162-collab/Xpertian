@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 
 import { api, ApiError, type Lobby as LobbyState } from "../lib/api";
 import { BRAND } from "../lib/brand";
-import { describeChallenge, formatClock, nameOf, ordinal } from "../lib/format";
+import { describeChallenge, nameOf, ordinal } from "../lib/format";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, SMALL_BUTTON, SMALL_PRIMARY_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { Avatar } from "./avatar";
 import { Game } from "./game";
@@ -23,7 +23,7 @@ function PointsLine({ lobby }: { lobby: LobbyState }) {
   }
   return (
     <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-graphite">
-      <span className="font-medium text-ink">Points in {lobby.field_name}</span>
+      <span className="font-medium text-ink">Points in {lobby.topic_name}</span>
       {lobby.points_by_place.map((points, index) => (
         <span key={index} className="inline-flex items-center gap-1.5">
           {ordinal(index + 1)}
@@ -36,8 +36,6 @@ function PointsLine({ lobby }: { lobby: LobbyState }) {
 
 // How often we ask the API "has anything changed?"
 const REFRESH_EVERY_MS = 2000;
-// The clock turns red when this many seconds are left
-const HURRY_SECONDS = 10;
 
 function StatusLine({ finished, live }: { finished: boolean; live: boolean }) {
   if (live) {
@@ -60,7 +58,7 @@ export function Lobby() {
   const [starting, setStarting] = useState(false);
   // The username being invited right now
   const [inviting, setInviting] = useState<string | null>(null);
-  // The moment the timer hits zero, on this device's clock
+  // The latest moment everyone can be through, on this device's clock
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -111,12 +109,12 @@ export function Lobby() {
     };
   }, [code, router]);
 
-  // Tick the countdown while the challenge is live
+  // Notice the end even when the connection is slow
   useEffect(() => {
     if (endsAt === null) {
       return;
     }
-    const ticker = setInterval(() => setNow(Date.now()), 250);
+    const ticker = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(ticker);
   }, [endsAt]);
 
@@ -157,7 +155,6 @@ export function Lobby() {
   const hostName = lobby ? lobby.host_name || lobby.host : "";
   // The people in the room, for showing photos in the voice call
   const people = lobby ? lobby.players : [];
-  const hurry = secondsLeft !== null && secondsLeft <= HURRY_SECONDS;
 
   return (
     <>
@@ -194,22 +191,33 @@ export function Lobby() {
         {lobby && (
           <>
             <StatusLine finished={finished} live={live} />
-            <h1 dir="auto" className={`${HEADLINE} mt-3 w-fit max-w-full text-balance break-words text-4xl sm:text-5xl`}>
+            {/* Small while you play, so the question has the room */}
+            <h1
+              dir="auto"
+              className={`${HEADLINE} w-fit max-w-full text-balance break-words ${live ? "mt-1 text-xl" : "mt-3 text-4xl sm:text-5xl"}`}
+            >
               {lobby.title}
             </h1>
-            <p className="mt-4 text-[15px] text-graphite">
-              {describeChallenge(lobby.question_count, lobby.duration_seconds)}
-              {lobby.level > 0 && `, level ${lobby.level} of 10`}. Hosted by <bdi>{hostName}</bdi>.
-            </p>
-            {!finished && <PointsLine lobby={lobby} />}
+            {!live && (
+              <p className="mt-4 text-[15px] text-graphite">
+                {describeChallenge(lobby.question_count, lobby.seconds_each)}
+                {lobby.level > 0 && `, level ${lobby.level} of 10`}. Hosted by <bdi>{hostName}</bdi>.
+              </p>
+            )}
+            {waiting && <PointsLine lobby={lobby} />}
 
             {waiting && lobby.is_host && (
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-                <button type="button" onClick={handleStart} aria-busy={starting} className={BIG_PRIMARY_BUTTON}>
+                <button
+                  type="button"
+                  onClick={handleStart}
+                  aria-busy={starting}
+                  className={`shrink-0 whitespace-nowrap ${BIG_PRIMARY_BUTTON}`}
+                >
                   {starting ? "Starting…" : "Start challenge"}
                 </button>
                 <p className="text-sm text-graphite">
-                  Everyone gets the same questions and the same clock.
+                  Everyone gets the same questions, one at a time, and every question has its own clock.
                   {lobby.level > 0 && " None of you has seen them before."}
                 </p>
               </div>
@@ -228,29 +236,7 @@ export function Lobby() {
               <Voice key="lobby" code={code} people={people} hint="Talk while everyone joins." className="mt-10" />
             )}
 
-            {live && secondsLeft !== null && (
-              <>
-                <div className="top-safe sticky z-20 -mx-5 mt-8 border-b border-rule bg-paper/95 px-5 pb-4 pt-3 backdrop-blur sm:-mx-8 sm:px-8">
-                  <div className="flex items-end justify-between gap-4">
-                    <span className="pb-1 text-sm text-graphite">Time left</span>
-                    <span
-                      className={`font-display text-6xl font-bold leading-[0.85] tabular-nums sm:text-7xl ${
-                        hurry ? "text-live" : "text-ink"
-                      }`}
-                    >
-                      {formatClock(secondsLeft)}
-                    </span>
-                  </div>
-                  <div className="mt-3 h-1 overflow-hidden rounded-full bg-line">
-                    <div
-                      className={`h-full rounded-full transition-[width] duration-300 ${hurry ? "bg-live" : "bg-brand"}`}
-                      style={{ width: `${Math.min(100, (secondsLeft / Math.max(1, lobby.duration_seconds)) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-                <Game code={code} players={lobby.players} questionCount={lobby.question_count} you={lobby.you} />
-              </>
-            )}
+            {live && <Game code={code} players={lobby.players} questionCount={lobby.question_count} you={lobby.you} />}
 
             {finished && (
               <Results

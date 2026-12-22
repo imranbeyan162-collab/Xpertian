@@ -17,7 +17,7 @@ CHOOSING = {"easy": 15, "medium": 25, "hard": 40}
 # How many letters people read in a second, so a long question gets more time
 READING = 18
 # Most questions are about this long
-USUAL_LENGTH = 90
+USUAL_LENGTH = 150
 # An answer may arrive this much later than the clock on the screen, because the internet takes a moment
 GRACE_SECONDS = 2
 

@@ -34,9 +34,14 @@ export function countQuestions(count: number): string {
   return `${count} ${count === 1 ? "question" : "questions"}`;
 }
 
-// "10 questions in 5 minutes"
-export function describeChallenge(questionCount: number, seconds: number): string {
-  return `${countQuestions(questionCount)} in ${formatDuration(seconds)}`;
+// "10 questions, about 30 seconds each"
+export function describeChallenge(questionCount: number, secondsEach: number): string {
+  return `${countQuestions(questionCount)}, about ${formatDuration(secondsEach)} each`;
+}
+
+// The time each question gets on average, in steps of five seconds
+export function secondsEach(seconds: number, questionCount: number): number {
+  return Math.round(seconds / Math.max(1, questionCount) / 5) * 5;
 }
 
 // 1 -> "1st", 2 -> "2nd", 11 -> "11th", 23 -> "23rd"

@@ -9,6 +9,7 @@ import { api, ApiError, type User } from "../lib/api";
 import { BRAND } from "../lib/brand";
 import { OPEN_FIELDS, STARTING_FIELD } from "../lib/fields";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, INPUT, LABEL, TEXT_BUTTON } from "../lib/styles";
+import { pointsByPlace } from "../lib/points";
 import { useCurrentUser } from "../lib/use-current-user";
 import { AvatarPicker } from "./avatar-picker";
 import { FieldPicker } from "./field-picker";
@@ -63,22 +64,24 @@ function findProblem(mode: Mode, email: string, username: string, password: stri
   return null;
 }
 
-// The quiet side of the page on big screens, lit softly from above
-// The end of a real challenge, to show what you're signing up for
-const SAMPLE_RESULTS: { name: string; tint: Tint; detail: string; points: number }[] = [
-  { name: "Lina Tesfaye", tint: "sand", detail: "Right in 3.1 s", points: 25 },
-  { name: "You", tint: "ink", detail: "Right in 4.6 s", points: 15 },
-  { name: "Omar Haddad", tint: "sky", detail: "Right in 5.4 s", points: 0 },
-  { name: "Kenji Sato", tint: "sage", detail: "Right in 8.2 s", points: -15 },
-  { name: "Sara Ahmed", tint: "rose", detail: "Wrong in 2.6 s", points: -25 },
+// The end of a challenge, to show what you're signing up for
+const SAMPLE_RESULTS: { name: string; tint: Tint; detail: string }[] = [
+  { name: "Lina Tesfaye", tint: "sand", detail: "9 of 10 correct" },
+  { name: "You", tint: "ink", detail: "8 of 10 correct" },
+  { name: "Omar Haddad", tint: "sky", detail: "7 of 10 correct" },
+  { name: "Kenji Sato", tint: "sage", detail: "5 of 10 correct" },
+  { name: "Sara Ahmed", tint: "rose", detail: "4 of 10 correct" },
 ];
+// What the places are worth to people who just started
+const SAMPLE_POINTS = pointsByPlace(SAMPLE_RESULTS.length, 0);
 
+// The quiet side of the page on big screens, lit softly from above
 function BrandPanel() {
   return (
     <aside className="contrast relative isolate hidden overflow-hidden border-l border-rule lg:flex lg:flex-col lg:justify-between lg:gap-12 lg:p-14">
       <div aria-hidden="true" className="glow pointer-events-none absolute -top-1/3 left-1/2 -z-10 h-[90%] w-[130%] -translate-x-1/2" />
       <div aria-hidden="true" className="pointer-events-none mx-auto w-full max-w-sm select-none pt-6">
-        <Frame title="Results" aside="Mathematics">
+        <Frame title="Results" aside="Geometry">
           <ol className="flex flex-col">
             {SAMPLE_RESULTS.map((row, index) => (
               <li
@@ -93,7 +96,7 @@ function BrandPanel() {
                   <span className="block truncate text-sm font-medium text-ink">{row.name}</span>
                   <span className="block truncate text-xs text-graphite">{row.detail}</span>
                 </span>
-                <PointsChip points={row.points} />
+                <PointsChip points={SAMPLE_POINTS[index]} />
               </li>
             ))}
           </ol>

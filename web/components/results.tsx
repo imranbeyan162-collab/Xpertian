@@ -22,11 +22,11 @@ type ResultsProps = {
 
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"];
 
-// "You won 15 points in Medicine. You now have 115." and friends
-function pointsSentence(change: number, field: string, total: number): string {
-  if (change > 0) return `You won ${change} points in ${field}. You now have ${total.toLocaleString("en")}.`;
-  if (change < 0) return `You lost ${Math.abs(change)} points in ${field}. You now have ${total.toLocaleString("en")}.`;
-  return `Your points in ${field} stay at ${total.toLocaleString("en")}.`;
+// "You won 100 points in Geometry. You now have 300." and friends
+function pointsSentence(change: number, topic: string, total: number): string {
+  if (change > 0) return `You won ${change} points in ${topic}. You now have ${total.toLocaleString("en")}.`;
+  if (change < 0) return `You lost ${Math.abs(change)} points in ${topic}. You now have ${total.toLocaleString("en")}.`;
+  return `Your points in ${topic} stay at ${total.toLocaleString("en")}.`;
 }
 
 const REASONS: { value: ReportReason; label: string }[] = [
@@ -177,7 +177,7 @@ export function Results({ code, you, between }: ResultsProps) {
         {game.points_on && yourRow && yourRow.points_change !== null && game.your_total !== null ? (
           <p className="mt-4 flex flex-wrap items-center gap-3 text-[15px] font-medium text-ink">
             <PointsChip points={yourRow.points_change} />
-            {pointsSentence(yourRow.points_change, game.field_name, game.your_total)}
+            {pointsSentence(yourRow.points_change, game.topic_name, game.your_total)}
           </p>
         ) : (
           game.points_note && <p className="mt-4 text-[15px] text-graphite">{game.points_note}</p>

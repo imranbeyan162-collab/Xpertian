@@ -23,9 +23,17 @@ The tests use their own throwaway database, never the one in `api/.env`.
 ## Questions
 
 Most questions are made by code: `api/app/recipes/` writes a new one every time and works out the answer itself.
+`api/tests/brute.py` and `api/tests/brute_geometry.py` solve each kind again in another way, to check the answers.
 The AI writes harder ones ahead of time. By hand, in `api/`: `venv\Scripts\python -m app.fill_bank 9` asks for level 9.
 To have the API do it a little at a time all day, set `BANK_DAILY_REQUESTS=70` in `api/.env`.
 
-## Open another field
+## Points and levels
 
-Add its key to `OPEN_FIELDS` in `api/app/fields.py` and in `web/lib/fields.ts`.
+Every topic, like geometry, has its own points. Every 500 points is one level, from 1 to 10, and the level decides how
+hard the questions are and how long each one may take. The players never choose it. The rule for winning and losing
+points is in `api/app/points.py`, and `shared/points-table.json` keeps the website's copy the same.
+
+## Open another topic
+
+1. Write its recipes in `api/app/recipes/`, at least 12 kinds for every level, each with a second solver in `api/tests/`.
+2. Add it to `TOPICS` in `api/app/fields.py` and in `web/lib/fields.ts`.

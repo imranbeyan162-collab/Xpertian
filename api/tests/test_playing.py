@@ -236,7 +236,7 @@ def test_nobody_can_choose_a_level_or_a_time(sign_up):
     wish = {"topic": "geometry", "question_count": 10, "level": 9, "duration_seconds": 9999, "difficulty": "hard"}
     code = maya.post("/challenges/from-bank", wish).json()["join_code"]
     lobby = maya.post("/play/join", {"code": code}).json()
-    assert (lobby["title"], lobby["level"], lobby["seconds_each"]) == ("Geometry", 1, 30)
+    assert (lobby["title"], lobby["level"], lobby["seconds_each"]) == ("Geometry", 1, 35)
     maya.post(f"/play/{code}/start")
     with SessionLocal() as db:
         questions = db.query(Challenge).filter_by(join_code=code).one().questions

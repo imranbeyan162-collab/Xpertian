@@ -19,7 +19,7 @@ function FriendsScreen() {
   return (
     <Frame title="Waiting room" aside="4 players">
       <p className="text-xl font-semibold leading-snug text-ink">Friday geometry night</p>
-      <p className="mt-0.5 text-sm text-graphite">10 questions in 5 minutes</p>
+      <p className="mt-0.5 text-sm text-graphite">10 questions, about 50 seconds each</p>
 
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-mist px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -51,7 +51,7 @@ function FriendsScreen() {
         <span className="inline-flex h-9 items-center rounded-full bg-brand px-4 text-sm font-semibold text-on-brand">
           Start challenge
         </span>
-        <span className="text-xs text-graphite">Same questions, same clock</span>
+        <span className="text-xs text-graphite">Same questions for everyone</span>
       </div>
     </Frame>
   );
@@ -59,10 +59,10 @@ function FriendsScreen() {
 
 // ---------- At your level: finding people near your score ----------
 
-const SCALE_FROM = 1700;
-const SCALE_TO = 2200;
+const SCALE_FROM = 1600;
+const SCALE_TO = 2280;
 const YOURS = 1940;
-const RANGE = 100;
+const RANGE = 200;
 
 function along(points: number): string {
   return `${((points - SCALE_FROM) / (SCALE_TO - SCALE_FROM)) * 100}%`;
@@ -75,10 +75,10 @@ function LevelScreen() {
     { name: "Priya Nair", tint: "lilac", points: 2031 },
     { name: "Carlos Ruiz", tint: "sky", points: 1868 },
   ];
-  const farAway = [1745, 1790, 2105, 2160];
+  const farAway = [1640, 1690, 2190, 2245];
   return (
-    <Frame title="Find a match" aside="Mathematics">
-      <p className="text-xs text-graphite">Your points in Mathematics</p>
+    <Frame title="Find a match" aside="Geometry">
+      <p className="text-xs text-graphite">Your points in Geometry</p>
       <p className="mt-1 font-display text-6xl font-bold leading-[0.85] tabular-nums text-ink">1,940</p>
 
       <div className="relative mt-6 h-10">
@@ -108,14 +108,14 @@ function LevelScreen() {
       </div>
       <div className="relative mt-1 h-4 text-[11px] tabular-nums text-graphite">
         <span className="absolute -translate-x-1/2" style={{ left: along(YOURS - RANGE) }}>
-          1,840
+          1,740
         </span>
         <span className="absolute -translate-x-1/2" style={{ left: along(YOURS + RANGE) }}>
-          2,040
+          2,140
         </span>
       </div>
 
-      <p className="mt-4 text-sm font-medium text-ink">Found 4 people within 100 points</p>
+      <p className="mt-4 text-sm font-medium text-ink">Found 4 people within 200 points</p>
       <ul className="mt-2 border-t border-rule">
         {found.map((person) => (
           <li key={person.name} className="flex items-center gap-3 border-b border-rule py-2">
@@ -143,7 +143,7 @@ function TopicScreen() {
         Modular arithmetic, olympiad style
       </p>
       <div className="mt-4 flex flex-wrap gap-1.5">
-        {["Number theory", "Geometry", "Combinatorics", "Probability"].map((topic) => (
+        {["Number theory", "Combinatorics", "Probability", "Calculus"].map((topic) => (
           <span key={topic} className="inline-flex h-7 items-center rounded-full bg-mist px-3 text-xs font-medium text-ink">
             {topic}
           </span>
@@ -152,8 +152,7 @@ function TopicScreen() {
       <dl className="mt-5 border-t border-rule">
         {[
           { name: "Questions", value: "10" },
-          { name: "Difficulty", value: "Hard" },
-          { name: "Time", value: "15 min" },
+          { name: "How hard", value: "Your level" },
         ].map((row) => (
           <div key={row.name} className="flex items-baseline justify-between gap-3 border-b border-rule py-3">
             <dt className="text-sm text-graphite">{row.name}</dt>
@@ -177,7 +176,7 @@ const MODES: Mode[] = [
   {
     key: "friends",
     tab: "With friends",
-    text: "Invite your connections and talk by voice while everyone joins. Start when you're ready. Points count for 2 to 10 players.",
+    text: "Invite your connections and talk by voice while everyone joins. Start when you're ready. Points count for 2 to 10 players who are close in points.",
     picture: "A waiting room with four players, where Lina is talking in the voice chat.",
     screen: FriendsScreen,
   },
@@ -185,14 +184,14 @@ const MODES: Mode[] = [
     key: "topic",
     tab: "On any topic",
     text: "Name a topic. The AI writes the questions and hides the answers from everyone, you included. These are just for fun: points come from our own mathematics questions.",
-    picture: "Making a challenge about modular arithmetic: 10 hard questions in 15 minutes.",
+    picture: "Making a challenge about modular arithmetic with 10 questions at your level.",
     screen: TopicScreen,
   },
   {
     key: "level",
     tab: "At your level",
     text: "We'll find you opponents close to your own points, so nobody at 200 has to face someone at 2,000.",
-    picture: "Finding a mathematics match for someone with 1,940 points: four people between 1,840 and 2,040 are found.",
+    picture: "Finding a geometry match for someone with 1,940 points: four people between 1,740 and 2,140 are found.",
     screen: LevelScreen,
     soon: true,
   },

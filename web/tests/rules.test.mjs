@@ -6,19 +6,34 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { FIELDS, isOpenField, OPEN_FIELDS } from "../lib/fields.ts";
-import { formatClock, formatDuration, ordinal } from "../lib/format.ts";
-import { formatPoints, pointsByPlace } from "../lib/points.ts";
-import { isAnswered, nextQuestion, splitMaths } from "../lib/questions.ts";
+import { FIELDS, isOpenField, OPEN_FIELDS, TOPICS } from "../lib/fields.ts";
+import { describeChallenge, formatClock, formatDuration, ordinal, secondsEach } from "../lib/format.ts";
+import { formatPoints, MAX_APART, pointsByPlace, POINTS_PER_LEVEL } from "../lib/points.ts";
+import { isAnswered, splitMaths } from "../lib/questions.ts";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...parts) => readFileSync(path.join(WEB, ...parts), "utf8");
 
 test("points match the table the API uses", () => {
   const table = JSON.parse(read("..", "shared", "points-table.json"));
-  for (const [players, points] of Object.entries(table)) {
-    assert.deepEqual(pointsByPlace(Number(players)), points);
+  assert.deepEqual(Object.keys(table), ["0", "1000", "2000"]);
+  for (const [yours, rows] of Object.entries(table)) {
+    for (const [players, points] of Object.entries(rows)) {
+      assert.deepEqual(pointsByPlace(Number(players), Number(yours)), points, `${players} players at ${yours}`);
+    }
   }
+  assert.deepEqual([999, 1999].map((yours) => pointsByPlace(2, yours)), [[100, 0], [50, -25]]);
+});
+
+test("levels and the points gap match the API", () => {
+  assert.equal(POINTS_PER_LEVEL, Number(read("..", "api", "app", "bank.py").match(/^POINTS_PER_LEVEL = (\d+)$/m)[1]));
+  assert.equal(MAX_APART, Number(read("..", "api", "app", "points.py").match(/^MOST_APART = (\d+)$/m)[1]));
+});
+
+test("topics match the API", () => {
+  const topics = [...read("..", "api", "app", "fields.py").matchAll(/^ {4}"(\w+)": Topic\("([^"]+)"/gm)];
+  assert.deepEqual(TOPICS.map((topic) => [topic.key, topic.name]), topics.map((match) => [match[1], match[2]]));
+  assert.equal(topics.length, 2);
 });
 
 test("fields match the API, and only mathematics is open", () => {
@@ -39,6 +54,7 @@ test("numbers read well", () => {
   ]);
   assert.equal(formatClock(65), "1:05");
   assert.equal(formatDuration(90), "1 min 30 sec");
+  assert.equal(describeChallenge(10, secondsEach(312, 10)), "10 questions, about 30 seconds each");
   assert.deepEqual([25, 0, -15].map(formatPoints), ["+25", "0", "−15"]);
 });
 
@@ -75,13 +91,13 @@ test("maths between dollar signs is found, and a lone dollar sign stays text", (
   assert.deepEqual(splitMaths("It costs $5."), [{ maths: false, text: "It costs $5." }]);
 });
 
-test("skipped questions come back at the end", () => {
-  const open = { your_answer: null, your_typed: null };
-  const questions = [{ id: "a", ...open }, { id: "b", your_answer: null, your_typed: "0" }, { id: "c", ...open }];
-  assert.equal(isAnswered(questions[1]), true);
-  assert.equal(nextQuestion(questions, []).id, "a");
-  assert.equal(nextQuestion(questions, ["a"]).id, "c");
-  assert.equal(nextQuestion(questions, ["a", "c"]).id, "a");
-  assert.equal(nextQuestion(questions, ["c", "a"]).id, "c");
-  assert.equal(nextQuestion([questions[1]], ["a"]), null);
+test("a question you passed on isn't answered", () => {
+  assert.equal(isAnswered({ your_answer: null, your_typed: null }), false);
+  assert.equal(isAnswered({ your_answer: null, your_typed: "0" }), true);
+  assert.equal(isAnswered({ your_answer: 0, your_typed: null }), true);
+});
+
+test("nobody can pick a level, a difficulty, a time or a photo", () => {
+  const form = read("components", "challenge-form.tsx") + read("components", "dashboard.tsx");
+  assert.doesNotMatch(form, /legend="(Level|Difficulty|Time)"|duration_seconds:|from-photos|mode=photo|type="file"/);
 });

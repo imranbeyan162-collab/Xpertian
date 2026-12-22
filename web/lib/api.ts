@@ -64,34 +64,18 @@ export type ChallengeSummary = {
   // "waiting" before the start, "live" while it runs, "finished" after
   phase: "waiting" | "live" | "finished";
   question_count: number;
-  // Where the questions come from: ours, the host's own topic, or a photo
+  // Where the questions come from: ours, the host's own topic, or, in older challenges, a photo
   source: "bank" | "topic" | "photo";
-  // The field it counts for, or empty for a challenge made from a photo
+  // The topic it counts for, like "geometry", or empty when it's just for fun
   field: string;
   created_at: string;
 };
 
-export type Difficulty = "easy" | "medium" | "hard";
-
-// A challenge with our own questions. They're picked at the start.
-export type BankChallengeRequest = {
-  question_count: number;
-  duration_seconds: number;
-  // 1 to 10, or 0 for the players' own level
-  level: number;
-};
-
+// One of our topics, like "geometry", or a topic of your own that the AI writes about.
+// Nobody picks a level or a time: those follow from the players' points.
 export type ChallengeRequest = {
   topic: string;
   question_count: number;
-  difficulty: Difficulty;
-  duration_seconds: number;
-};
-
-export type PhotoChallengeRequest = {
-  // Each photo is a JPEG picture written as base64 text
-  photos: string[];
-  duration_seconds: number;
 };
 
 // One of the host's connections, and where their invitation stands
@@ -118,7 +102,7 @@ export type Player = {
   username: string;
   display_name: string;
   avatar_url: string | null;
-  // How many questions this player has answered so far
+  // How many questions this player has behind them
   answered: number;
 };
 
@@ -127,7 +111,10 @@ export type Lobby = {
   join_code: string;
   // "draft" = waiting in the lobby, "live" = being played, "finished" = it's over
   status: "draft" | "live" | "finished";
+  // The most time one player can take for all the questions together
   duration_seconds: number;
+  // About how long each question gets
+  seconds_each: number;
   question_count: number;
   host: string;
   host_name: string;
@@ -135,16 +122,17 @@ export type Lobby = {
   // Your own username
   you: string;
   players: Player[];
+  // The most time it can still take until everyone is through
   seconds_left: number | null;
   // The host's connections. Empty for everyone else.
   invitable: Invitable[];
-  // The field in words, like "Medicine". Empty when there is none.
-  field_name: string;
+  // The topic in words, like "Geometry". Empty when there is none.
+  topic_name: string;
   // Whether it gives points: before the start, if it started now; after the start, for good
   points_on: boolean;
   // Why it's just for fun, when it is
   points_note: string;
-  // What each place wins or loses with the players in the room now
+  // What each place wins or loses for you, with the players in the room now
   points_by_place: number[];
   // The level of the questions, 1 to 10. 0 when they aren't ours.
   level: number;
@@ -161,7 +149,7 @@ export type GameQuestion = {
   text: string;
   // Empty when you type a number instead of picking an option
   options: string[];
-  // What you picked or typed, or null if you haven't answered yet
+  // What you picked or typed, or null if you didn't answer
   your_answer: number | null;
   your_typed: string | null;
   // The right answer, and whether you got it. They stay null until the challenge is finished.
@@ -185,24 +173,35 @@ export type RankRow = {
   points_change: number | null;
 };
 
+// The game as you see it. While it runs, that's only the one question in front of you.
 export type GameState = {
   status: "live" | "finished";
+  question_count: number;
+  // The question in front of you and its number, from 1. Null once you're through.
+  current: GameQuestion | null;
+  number: number;
+  // How long this question gets, and how much of that is left
+  question_seconds: number;
+  question_seconds_left: number;
+  // The most time until everyone is through
   seconds_left: number;
+  // All the questions with their answers. Empty until the challenge is finished.
   questions: GameQuestion[];
   // Empty until the challenge is finished
   ranking: RankRow[];
-  field_name: string;
+  topic_name: string;
   points_on: boolean;
   points_note: string;
-  // Your points in this field after the challenge, once points were given
+  // Your points in this topic after the challenge, once points were given
   your_total: number | null;
 };
 
-// Your points in one field
-export type FieldPoints = {
+// Your points in one topic, and the level that comes with them
+export type TopicPoints = {
   key: string;
   name: string;
   points: number;
+  level: number;
   played: number;
   won: number;
 };
@@ -210,10 +209,10 @@ export type FieldPoints = {
 export type MyPoints = {
   // Your field now, like "medicine", or "other". Empty until you pick one.
   field: string;
-  // Your points in it, 0 if you haven't played yet. Null when your field doesn't give points.
-  current: FieldPoints | null;
-  // Points you kept in other fields you played before. Never added together.
-  others: FieldPoints[];
+  // The topics of your field. Empty when your field isn't open.
+  topics: TopicPoints[];
+  // Points you kept from other fields you played before. Never added together.
+  others: TopicPoints[];
 };
 
 export class ApiError extends Error {

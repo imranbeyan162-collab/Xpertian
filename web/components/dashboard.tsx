@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { api, ApiError, type ChallengeSummary, type Connections, type Invitation, type MyPoints, type User } from "../lib/api";
+import { api, ApiError, type ChallengeSummary, type Connections, type Invitation, type MyPoints, type TopicPoints, type User } from "../lib/api";
 import { OPEN_FIELDS } from "../lib/fields";
-import { countQuestions, describeChallenge, firstName, formatTimer, greeting, nameOf } from "../lib/format";
-import { ALERT, BIG_PRIMARY_BUTTON, BIG_SECONDARY_BUTTON, HEADLINE, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../lib/styles";
+import { countQuestions, describeChallenge, firstName, formatTimer, greeting, nameOf, secondsEach } from "../lib/format";
+import { POINTS_PER_LEVEL, TOP_LEVEL } from "../lib/points";
+import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../lib/styles";
 import { AppHeader } from "./app-header";
 import { Avatar } from "./avatar";
 
@@ -18,10 +19,36 @@ const PHASE_WORDS: Record<ChallengeSummary["phase"], string> = {
   finished: "Finished",
 };
 
-// Your points in the field you play in now, plus the points kept in fields you played before.
-// Fields never add together.
+// One topic: your level, your points, and how far it is to the next level
+function TopicRow({ topic }: { topic: TopicPoints }) {
+  const top = topic.level >= TOP_LEVEL;
+  const intoLevel = topic.points - (topic.level - 1) * POINTS_PER_LEVEL;
+  return (
+    <li className="border-b border-rule py-5">
+      <div className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[15px] font-semibold text-ink">{topic.name}</p>
+          <p className="mt-0.5 text-sm text-graphite">Level {topic.level} of {TOP_LEVEL}</p>
+        </div>
+        <p className="font-display text-4xl font-bold leading-none tabular-nums text-ink">
+          {topic.points.toLocaleString("en")}
+          <span className="sr-only"> points</span>
+        </p>
+      </div>
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
+        <div className="h-full rounded-full bg-brand" style={{ width: `${top ? 100 : (intoLevel / POINTS_PER_LEVEL) * 100}%` }} />
+      </div>
+      <p className="mt-2 flex flex-wrap justify-between gap-x-4 text-sm text-graphite">
+        <span>{top ? "The top level" : `${POINTS_PER_LEVEL - intoLevel} more points to level ${topic.level + 1}`}</span>
+        <span>{topic.played === 0 ? "Not played yet" : `${topic.played} played, ${topic.won} won`}</span>
+      </p>
+    </li>
+  );
+}
+
+// Your points and level in every topic, plus the points kept in fields you played before.
+// They never add together.
 function PointsSection({ points }: { points: MyPoints }) {
-  const current = points.current;
   return (
     <section aria-labelledby="points-title" className="mt-14">
       <div className="flex items-baseline justify-between gap-4">
@@ -35,20 +62,12 @@ function PointsSection({ points }: { points: MyPoints }) {
         )}
       </div>
 
-      {current ? (
-        <div className="mt-4 border-y border-rule py-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <span className="text-[15px] font-semibold text-ink">{current.name}</span>
-            <span className="font-display text-4xl font-bold leading-none tabular-nums text-ink">
-              {current.points.toLocaleString("en")}
-            </span>
-          </div>
-          <p className="mt-2 text-sm text-graphite">
-            {current.played === 0
-              ? "Win challenges to get points."
-              : `${current.played} played, ${current.won} won`}
-          </p>
-        </div>
+      {points.topics.length > 0 ? (
+        <ul className="mt-4 border-t border-rule">
+          {points.topics.map((topic) => (
+            <TopicRow key={topic.key} topic={topic} />
+          ))}
+        </ul>
       ) : (
         <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-graphite">
           Your field isn&apos;t on our list yet, so you play just for fun for now. Points start once we add it.
@@ -97,7 +116,7 @@ function ChallengeList({ challenges }: { challenges: ChallengeSummary[] }) {
                   {PHASE_WORDS[challenge.phase]}
                 </span>
                 <span>{countQuestions(challenge.question_count)}</span>
-                <span>{formatTimer(challenge.duration_seconds)}</span>
+                <span>Up to {formatTimer(challenge.duration_seconds)}</span>
               </span>
             </span>
             <span className="shrink-0 text-sm font-semibold text-ink">
@@ -203,9 +222,6 @@ export function Dashboard({ user }: { user: User }) {
               <Link href="/challenges/new" className={BIG_PRIMARY_BUTTON}>
                 New challenge
               </Link>
-              <Link href="/challenges/new?mode=photo" className={BIG_SECONDARY_BUTTON}>
-                From a photo
-              </Link>
             </div>
 
             {profileUnfinished && (
@@ -243,7 +259,7 @@ export function Dashboard({ user }: { user: User }) {
                             {invitation.title}
                           </h3>
                           <p className="text-sm text-graphite">
-                            {describeChallenge(invitation.question_count, invitation.duration_seconds)}
+                            {describeChallenge(invitation.question_count, secondsEach(invitation.duration_seconds, invitation.question_count))}
                           </p>
                         </div>
                       </div>

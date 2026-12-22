@@ -25,12 +25,18 @@ export const FIELDS: FieldOption[] = [
   { key: "design", name: "Design" },
 ];
 
-// The fields people can join right now. We start with mathematics, then open programming, then physics.
+// The fields people can join right now. We start with mathematics.
 // With only one open, the website stops asking people to pick.
 export const OPEN_FIELDS: FieldOption[] = FIELDS.filter((field) => ["math"].includes(field.key));
 
 // The field a new account starts with: the only open one, or empty when there's a choice to make
 export const STARTING_FIELD = OPEN_FIELDS.length === 1 ? OPEN_FIELDS[0].key : "";
+
+// What you can compete in. Every topic has its own points and its own level.
+export const TOPICS: FieldOption[] = [
+  { key: "geometry", name: "Geometry" },
+  { key: "math", name: "Mixed maths" },
+];
 
 export function isOpenField(key: string): boolean {
   return OPEN_FIELDS.some((field) => field.key === key);

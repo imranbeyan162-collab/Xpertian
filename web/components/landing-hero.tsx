@@ -28,7 +28,8 @@ const RIVALS: Player[] = [
   { name: "Kenji Sato", short: "Kenji", tint: "sage", you: false, right: true, at: 16.8 },
 ];
 
-const POINTS = pointsByPlace(RIVALS.length + 1);
+// What each place is worth to someone who just started
+const POINTS = pointsByPlace(RIVALS.length + 1, 0);
 
 // Right answers first, fastest first. Then wrong answers, then no answer.
 function rank(players: Player[]): Player[] {
@@ -158,7 +159,7 @@ export function HeroChallenge() {
             )}
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-graphite">
-            <span>Mathematics</span>
+            <span>Mixed maths</span>
             <span>5 players</span>
             <span className="inline-flex items-center gap-1.5">
               <PointsChip points={POINTS[0]} size="sm" />

@@ -8,15 +8,6 @@ export function isAnswered(question: Answerable): boolean {
   return question.your_answer !== null || question.your_typed !== null;
 }
 
-// Which question to show next: the first one you haven't answered. The ones you skipped come last,
-// in the order you skipped them.
-export function nextQuestion<T extends Answerable & { id: string }>(questions: T[], skipped: string[]): T | null {
-  const open = questions.filter((question) => !isAnswered(question));
-  const fresh = open.find((question) => !skipped.includes(question.id));
-  if (fresh) return fresh;
-  return open.sort((a, b) => skipped.indexOf(a.id) - skipped.indexOf(b.id))[0] ?? null;
-}
-
 export type Piece = { maths: boolean; text: string };
 
 // "What is $2^3$?" becomes "What is ", the maths 2^3, and "?".

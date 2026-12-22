@@ -71,7 +71,7 @@ export function Landing() {
           <div className="lg:pt-12">
             <h1 className={`${HEADLINE} text-balance text-[52px] sm:text-[76px] lg:text-[88px]`}>Prove what you know.</h1>
             <p className="mt-7 max-w-[33rem] text-lg leading-relaxed text-graphite sm:text-xl">
-              Mathematics as a live competition. Challenge people from anywhere in the world, race the same clock, and win
+              Mathematics as a live competition. Challenge people from anywhere in the world, answer the same questions, and win
               points with your own thinking.
             </p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
@@ -83,7 +83,7 @@ export function Landing() {
               </a>
             </div>
             <p className="mt-10 max-w-[33rem] text-sm leading-relaxed text-graphite">
-              Free to play. Programming opens next, then physics.
+              Free to play. Start with geometry or mixed maths. More maths topics come next.
             </p>
           </div>
 
@@ -109,20 +109,21 @@ export function Landing() {
                 The more people you beat, the more you win.
               </h2>
               <p className="mt-6 max-w-md text-lg leading-relaxed text-graphite">
-                First place wins 5 points for every player, so beating one person is worth 10 and beating nine is worth
-                50. The bottom half loses the same amounts.
+                You climb fast at first: beating one person is worth 100 points, and losing costs nothing. From 1,000
+                points a loss costs you, and from 2,000 every point you win comes from the people you beat.
               </p>
               <dl className="mt-12 grid max-w-md gap-7">
                 <div className="border-t border-rule pt-4">
-                  <dt className="text-[15px] font-semibold text-ink">Mathematics counts</dt>
+                  <dt className="text-[15px] font-semibold text-ink">Your points set the level</dt>
                   <dd className="mt-1 text-[15px] leading-relaxed text-graphite">
-                    Points come from mathematics. You can make a challenge about anything else too, just for fun.
+                    Every 500 points is a new level, up to 10. Nobody picks easy questions: the higher you get, the tougher
+                    they are. Geometry and mixed maths each have their own points.
                   </dd>
                 </div>
                 <div className="border-t border-rule pt-4">
                   <dt className="text-[15px] font-semibold text-ink">Fair matches</dt>
                   <dd className="mt-1 text-[15px] leading-relaxed text-graphite">
-                    Points only count when everyone in the challenge is close in points.
+                    Points only count when nobody in the challenge is more than 400 points apart.
                   </dd>
                 </div>
                 <div className="border-t border-rule pt-4">
