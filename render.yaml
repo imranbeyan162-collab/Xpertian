@@ -1,0 +1,66 @@
+# Runs Xpertia on Render's free plan: the API and the website, as two services.
+# In Render: New > Blueprint, pick this repository, then fill in the values it asks for.
+# Free services sleep after 15 minutes without visitors and need about a minute to wake up.
+services:
+  - type: web
+    name: xpertia-api
+    runtime: python
+    plan: free
+    # Frankfurt, next to our database
+    region: frankfurt
+    rootDir: api
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    # Nothing goes online by itself: press Deploy when you want the newest version
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.6
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: INVITE_ONLY
+        value: "true"
+      - key: BANK_DAILY_REQUESTS
+        value: "0"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      # Its own address, so the website below can find it
+      - key: PUBLIC_ADDRESS
+        fromService:
+          name: xpertia-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  - type: web
+    name: xpertia
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: web
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start -- -p $PORT
+    healthCheckPath: /login
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: 24.19.0
+      # The browser only talks to the website, and the website passes /api on to the API.
+      # That way both share one address, which the login cookie needs.
+      - key: NEXT_PUBLIC_API_URL
+        value: /api
+      - key: API_ADDRESS
+        fromService:
+          name: xpertia-api
+          type: web
+          envVarKey: PUBLIC_ADDRESS

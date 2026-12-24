@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.door import check_link, connect_to_inviter
 from app.models import User
 from app.schemas import UserCreate, UserLogin, UserOut
 from app.security import (
@@ -19,6 +20,7 @@ from app.security import (
     read_access_token,
     verify_password,
 )
+from app.sign_in_tries import forget_tries, note_try
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -46,7 +48,9 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(data: UserCreate, db: Session = Depends(get_db)):
-    """Create a new account."""
+    """Create a new account, and connect it to whoever invited this person."""
+    # First, so strangers can't use this to find out who has an account
+    inviter = check_link(db, data.invite)
     email = data.email.lower()
     username = data.username.lower()
 
@@ -64,6 +68,9 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
     )
     db.add(user)
     try:
+        db.flush()
+        if inviter is not None:
+            connect_to_inviter(db, inviter, user)
         db.commit()
     except IntegrityError:
         # Two people grabbed the same name at the same moment
@@ -77,6 +84,7 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
 @router.post("/login", response_model=UserOut)
 def login(data: UserLogin, response: Response, db: Session = Depends(get_db)):
     """Check the email and password, then hand out a pass in a cookie."""
+    note_try(db, data.email)
     user = db.scalar(select(User).where(User.email == data.email.lower()))
 
     stored_hash = user.password_hash if user else DUMMY_HASH
@@ -85,6 +93,8 @@ def login(data: UserLogin, response: Response, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Wrong email or password."
         )
+    forget_tries(db, data.email)
+    db.commit()
 
     response.set_cookie(
         key=COOKIE_NAME,

@@ -32,6 +32,28 @@ class UserCreate(FieldChoice):
     email: EmailStr
     username: str = Field(min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_]+$")
     password: str = Field(min_length=8, max_length=128)
+    # The end of a friend's invite link. Needed while Xpertia isn't open to everyone.
+    invite: str = Field(default="", max_length=20)
+
+
+class DoorOut(BaseModel):
+    """Whether new people need an invite link right now."""
+
+    link_needed: bool
+
+
+class InviteLinkOut(BaseModel):
+    """Your own invite link: its code, and how many people joined with it."""
+
+    code: str
+    joined: int
+
+
+class InviterOut(BaseModel):
+    """Who an invite link belongs to."""
+
+    username: str
+    name: str
 
 
 class UserLogin(BaseModel):

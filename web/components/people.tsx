@@ -8,6 +8,7 @@ import { ALERT, HEADLINE, SEARCH_INPUT } from "../lib/styles";
 import { useRequiredUser } from "../lib/use-current-user";
 import { AppHeader } from "./app-header";
 import { Icon } from "./icons";
+import { InviteFriends } from "./invite-friends";
 import { PersonRow } from "./person-row";
 
 // How often the connections list checks for changes
@@ -121,6 +122,8 @@ export function People() {
             {problem}
           </p>
         )}
+
+        <InviteFriends />
 
         {connections && <Section title="Requests for you" people={connections.received} onChanged={reload} />}
 

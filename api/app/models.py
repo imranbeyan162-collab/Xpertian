@@ -35,6 +35,12 @@ class User(Base):
     avatar_version: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     # The last moment this person did anything in the app. Used for the green "online" dot.
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The end of their personal invite link. Empty until they first ask for it.
+    invite_code: Mapped[str | None] = mapped_column(String(20), unique=True, index=True, nullable=True)
+    # Whose link they signed up with
+    invited_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -45,6 +51,19 @@ class User(Base):
         if not self.has_avatar:
             return None
         return f"/people/u/{self.username}/avatar?v={self.avatar_version}"
+
+
+class SignInTry(Base):
+    """One row = one try to log in. They're thrown away after a few minutes (see sign_in_tries.py)."""
+
+    __tablename__ = "sign_in_tries"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # A fingerprint of the email they typed, never the email itself
+    key: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
 
 
 class Connection(Base):

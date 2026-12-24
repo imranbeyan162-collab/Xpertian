@@ -21,6 +21,8 @@ PUBLIC = {
     ("get", "/health"),
     ("get", "/db-check"),
     ("get", "/points/fields"),
+    ("get", "/invite-links"),
+    ("get", "/invite-links/{code}"),
 }
 
 

@@ -1,6 +1,7 @@
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
+from threading import BoundedSemaphore
 
 import jwt
 from argon2 import PasswordHasher
@@ -21,18 +22,24 @@ COOKIE_NAME = "access_token"
 ALGORITHM = "HS256"
 TOKEN_LIFETIME_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
-_hasher = PasswordHasher()
+# Slow on purpose, so guessing is expensive. These are the smallest numbers OWASP recommends for Argon2id,
+# because our server is small. Passwords scrambled with other numbers keep working.
+_hasher = PasswordHasher(time_cost=2, memory_cost=19 * 1024, parallelism=1)
+# Every check needs memory, so only a few run at the same time
+_room = BoundedSemaphore(4)
 
 
 def hash_password(password: str) -> str:
     """Scramble a password so nobody can read it, not even us."""
-    return _hasher.hash(password)
+    with _room:
+        return _hasher.hash(password)
 
 
 def verify_password(password: str, password_hash: str) -> bool:
     """Check a typed password against the scrambled one we stored."""
     try:
-        return _hasher.verify(password_hash, password)
+        with _room:
+            return _hasher.verify(password_hash, password)
     except (VerificationError, InvalidHashError):
         return False
 

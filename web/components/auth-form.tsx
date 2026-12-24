@@ -2,10 +2,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
-import { api, ApiError, type User } from "../lib/api";
+import { api, ApiError, type Inviter, type User } from "../lib/api";
 import { BRAND } from "../lib/brand";
 import { OPEN_FIELDS, STARTING_FIELD } from "../lib/fields";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, INPUT, LABEL, TEXT_BUTTON } from "../lib/styles";
@@ -193,9 +193,64 @@ function PhotoStep({ user }: { user: User }) {
   );
 }
 
+// Whether a new person can come in: "checking", then "open", "closed" (they need a link),
+// "old" (their link stopped working), or whoever invited them
+type Door = "checking" | "open" | "closed" | "old" | Inviter;
+
+function useDoor(mode: Mode, code: string): Door {
+  const [door, setDoor] = useState<Door>(mode === "login" ? "open" : "checking");
+
+  useEffect(() => {
+    if (mode === "login") {
+      return;
+    }
+    let cancelled = false;
+    async function knock(): Promise<Door> {
+      try {
+        if (code) return await api<Inviter>(`/invite-links/${encodeURIComponent(code)}`);
+        const { link_needed } = await api<{ link_needed: boolean }>("/invite-links");
+        return link_needed ? "closed" : "open";
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return "old";
+        // When we can't ask, show the form: signing up checks the link again anyway
+        return "open";
+      }
+    }
+    knock().then((answer) => {
+      if (!cancelled) setDoor(answer);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, code]);
+
+  return door;
+}
+
+// What people see when they can't sign up
+function ClosedDoor({ old }: { old: boolean }) {
+  return (
+    <>
+      <h1 className={`${HEADLINE} text-balance text-4xl`}>{old ? "This link doesn't work any more" : "You need an invite"}</h1>
+      <p className="mt-4 text-[15px] leading-relaxed text-graphite">
+        {old
+          ? "Ask your friend to send you their newest one."
+          : `${BRAND.name} is open by invitation for now. Ask a friend who plays to send you their link.`}
+      </p>
+      <Link href="/login" className={`mt-8 w-full ${BIG_PRIMARY_BUTTON}`}>
+        I already have an account
+      </Link>
+    </>
+  );
+}
+
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
   const [current] = useCurrentUser();
+  // The end of a friend's invite link, like /signup?invite=abc
+  const invite = (useSearchParams().get("invite") ?? "").trim();
+  const door = useDoor(mode, invite);
+  const inviter = typeof door === "object" ? door : null;
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -207,12 +262,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   const copy = COPY[mode];
 
-  // Someone who is already logged in doesn't need this page
+  // Someone who is already logged in doesn't need this page. With a friend's link, they go to that friend.
   useEffect(() => {
-    if (current !== "loading" && current !== null) {
-      router.replace("/");
+    if (current === "loading" || current === null || door === "checking") {
+      return;
     }
-  }, [current, router]);
+    const friend = inviter && inviter.username !== current.username ? inviter.username : null;
+    router.replace(friend ? `/person?u=${encodeURIComponent(friend)}` : "/");
+  }, [current, door, inviter, router]);
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -239,6 +296,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
             username: cleanUsername,
             password,
             field,
+            // The API decides whether a link is needed, and checks it again
+            invite: invite.slice(0, 20),
           },
         });
       }
@@ -276,11 +335,27 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-14">
           {newUser ? (
             <PhotoStep user={newUser} />
+          ) : door === "checking" ? (
+            <p role="status" className="text-[15px] text-graphite">
+              {invite ? "Checking your invite…" : "One moment…"}
+            </p>
+          ) : door === "closed" || door === "old" ? (
+            <ClosedDoor old={door === "old"} />
           ) : (
             <>
               {mode === "signup" && <p className="text-sm text-graphite">Step 1 of 2</p>}
-              <h1 className={`${HEADLINE} mt-3 text-4xl`}>{copy.title}</h1>
-              <p className="mt-3 text-[15px] text-graphite">{copy.subtitle}</p>
+              <h1 className={`${HEADLINE} mt-3 text-balance text-4xl`}>
+                {inviter ? (
+                  <>
+                    <bdi>{inviter.name}</bdi> invites you to {BRAND.name}
+                  </>
+                ) : (
+                  copy.title
+                )}
+              </h1>
+              <p className="mt-3 text-[15px] text-graphite">
+                {inviter ? "Maths against your friends, live. When you join, the two of you are connected." : copy.subtitle}
+              </p>
 
               <form onSubmit={handleSubmit} noValidate className="mt-10 flex flex-col gap-5">
                 <div className="flex flex-col gap-2">

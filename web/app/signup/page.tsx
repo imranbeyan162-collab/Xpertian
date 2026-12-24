@@ -1,5 +1,6 @@
 // web/app/signup/page.tsx
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { AuthForm } from "../../components/auth-form";
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function SignupPage() {
-  return <AuthForm mode="signup" />;
+  return (
+    <Suspense fallback={null}>
+      <AuthForm mode="signup" />
+    </Suspense>
+  );
 }

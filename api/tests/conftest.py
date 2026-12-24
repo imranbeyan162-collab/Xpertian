@@ -23,6 +23,8 @@ _server.psql("SELECT pg_reload_conf()")
 os.environ["DATABASE_URL"] = _server.get_uri()
 os.environ["SECRET_KEY"] = secrets.token_hex(32)
 os.environ["COOKIE_SECURE"] = "false"
+# Most tests aren't about getting in. test_invite_links.py closes the door again.
+os.environ["INVITE_ONLY"] = "false"
 os.environ["GROQ_API_KEY"] = ""
 os.environ["BANK_DAILY_REQUESTS"] = "0"
 os.environ["LIVEKIT_URL"] = "wss://voice.test"

@@ -15,6 +15,17 @@ Mathematics as a live competition. `web/` is the website (Next.js) and `api/` is
 
 Starting the API also adds any missing tables and columns to the database in `api/.env`.
 
+## Who can join
+
+New people need a friend's invite link, which everyone finds on the People page. The very first person doesn't need one.
+Set `INVITE_ONLY=false` to open the door for everyone. If someone forgot their password, run this in `api/`, and the new
+one is shown: `venv\Scripts\python -m app.new_password their_username`
+
+## Put it online
+
+`render.yaml` describes both parts for [Render](https://render.com): New, then Blueprint, then this repository. It asks for
+the values from `api/.env`. Nothing goes online by itself afterwards: press Deploy for a new version.
+
 ## Check it
 
 Run `npm test` in the main folder. It runs every test, builds the website and looks for unsafe packages and leaked secrets.

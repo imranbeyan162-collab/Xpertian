@@ -1,4 +1,6 @@
 # api/app/main.py
+import os
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -10,6 +12,7 @@ from app.challenges import router as challenges_router
 from app.database import Base, SessionLocal, engine, get_db
 from app.fill_bank import start_in_background
 from app.invitations import router as invitations_router
+from app.invite_links import router as invite_links_router
 from app.people import router as people_router
 from app.play import router as play_router
 from app.points import router as points_router
@@ -46,6 +49,10 @@ UPGRADES = [
     "ALTER TABLE answers ADD COLUMN IF NOT EXISTS typed VARCHAR(40) NOT NULL DEFAULT ''",
     "ALTER TABLE answers ALTER COLUMN chosen_index DROP NOT NULL",
     "ALTER TABLE questions ADD COLUMN IF NOT EXISTS seconds INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_code VARCHAR(20)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_invite_code ON users (invite_code)",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_by_id UUID REFERENCES users (id) ON DELETE SET NULL",
+    "CREATE INDEX IF NOT EXISTS ix_users_invited_by_id ON users (invited_by_id)",
 ]
 with engine.begin() as connection:
     for upgrade in UPGRADES:
@@ -59,10 +66,10 @@ start_in_background()
 
 app = FastAPI(title="Xpertia API")
 
-# Only our own website is allowed to talk to this API
+# Only our own website is allowed to talk to this API from a browser. Online, WEB_ORIGIN is its real address.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[os.getenv("WEB_ORIGIN", "http://localhost:3000").rstrip("/")],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -71,6 +78,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(challenges_router)
 app.include_router(invitations_router)
+app.include_router(invite_links_router)
 app.include_router(people_router)
 app.include_router(play_router)
 app.include_router(points_router)

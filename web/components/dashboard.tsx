@@ -9,7 +9,7 @@ import { api, ApiError, type ChallengeSummary, type Connections, type Invitation
 import { OPEN_FIELDS } from "../lib/fields";
 import { countQuestions, describeChallenge, firstName, formatTimer, greeting, nameOf, secondsEach } from "../lib/format";
 import { describeProgress, POINTS_PER_LEVEL, TOP_LEVEL } from "../lib/points";
-import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../lib/styles";
+import { ALERT, BIG_PRIMARY_BUTTON, BIG_SECONDARY_BUTTON, HEADLINE, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../lib/styles";
 import { AppHeader } from "./app-header";
 import { Avatar } from "./avatar";
 
@@ -222,6 +222,9 @@ export function Dashboard({ user }: { user: User }) {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href="/challenges/new" className={BIG_PRIMARY_BUTTON}>
                 New challenge
+              </Link>
+              <Link href="/people#invite" className={BIG_SECONDARY_BUTTON}>
+                Invite friends
               </Link>
             </div>
 
