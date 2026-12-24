@@ -67,7 +67,7 @@ function LevelNote({ field, topic, points }: { field: string; topic: string; poi
   return (
     <div className="rounded-xl bg-mist px-4 py-4 text-sm leading-relaxed text-ink">
       <p className="font-semibold" aria-busy={!mine}>
-        {mine ? `You're at level ${mine.level} of 10 in ${mine.name}, with ${mine.points.toLocaleString("en")} points.` : "Checking your level…"}
+        {mine ? `You're at level ${mine.level} in ${mine.name}, with ${mine.points.toLocaleString("en")} points.` : "Checking your level…"}
       </p>
       <p className="mt-1 text-graphite">
         Your points decide how hard the questions are and how long you get for each one. With friends, it&apos;s everyone&apos;s

@@ -1,7 +1,6 @@
 // web/components/record.tsx
 import type { PersonRecord, TopicRecord, Versus } from "../lib/api";
 import { describeOpponents, ordinal } from "../lib/format";
-import { TOP_LEVEL } from "../lib/points";
 import { SCORE_NUMBER } from "../lib/styles";
 
 // "You 3, Sara 5", from the matches for points you both played
@@ -28,7 +27,7 @@ function TopicRow({ topic }: { topic: TopicRecord }) {
         <div className="min-w-0">
           <h3 className="text-[15px] font-semibold text-ink">{topic.name}</h3>
           <p className="mt-0.5 text-sm text-graphite">
-            Level {topic.level} of {TOP_LEVEL}
+            Level {topic.level}
             {topic.met > 0 && `, ${describeOpponents(topic.beaten, topic.met)}`}
           </p>
         </div>

@@ -28,7 +28,7 @@ function TopicRow({ topic }: { topic: TopicPoints }) {
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[15px] font-semibold text-ink">{topic.name}</p>
-          <p className="mt-0.5 text-sm text-graphite">Level {topic.level} of {TOP_LEVEL}</p>
+          <p className="mt-0.5 text-sm text-graphite">Level {topic.level}</p>
         </div>
         <p className="font-display text-4xl font-bold leading-none tabular-nums text-ink">
           {topic.points.toLocaleString("en")}
@@ -39,7 +39,7 @@ function TopicRow({ topic }: { topic: TopicPoints }) {
         <div className="h-full rounded-full bg-brand" style={{ width: `${top ? 100 : (intoLevel / POINTS_PER_LEVEL) * 100}%` }} />
       </div>
       <p className="mt-2 flex flex-wrap justify-between gap-x-4 text-sm text-graphite">
-        <span>{top ? "The top level" : `${POINTS_PER_LEVEL - intoLevel} more points to level ${topic.level + 1}`}</span>
+        <span>{top ? "The hardest questions, and your points keep counting" : `${POINTS_PER_LEVEL - intoLevel} more points to level ${topic.level + 1}`}</span>
         <span>{topic.played === 0 ? "Not played yet" : `${topic.played} played, ${topic.won} won`}</span>
       </p>
     </li>

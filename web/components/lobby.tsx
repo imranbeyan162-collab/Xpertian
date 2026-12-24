@@ -201,7 +201,7 @@ export function Lobby() {
             {!live && (
               <p className="mt-4 text-[15px] text-graphite">
                 {describeChallenge(lobby.question_count, lobby.seconds_each)}
-                {lobby.level > 0 && `, level ${lobby.level} of 10`}. Hosted by <bdi>{hostName}</bdi>.
+                {lobby.level > 0 && `, level ${lobby.level}`}. Hosted by <bdi>{hostName}</bdi>.
               </p>
             )}
             {waiting && <PointsLine lobby={lobby} />}

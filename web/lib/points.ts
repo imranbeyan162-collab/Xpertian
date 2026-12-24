@@ -16,7 +16,8 @@ export const BANDS = [
 // Points only count when nobody is further apart than this
 export const MAX_APART = 400;
 
-// Every 500 points is a level, up to level 10
+// Every 500 points is a level. From level 10 on, the questions stay at their hardest, but points never stop,
+// so people only ever see "Level 4", never "Level 4 of 10".
 export const POINTS_PER_LEVEL = 500;
 export const TOP_LEVEL = 10;
 
