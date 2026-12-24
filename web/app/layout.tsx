@@ -3,7 +3,6 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import localFont from "next/font/local";
 
-import { WakeNote } from "../components/wake-note";
 import { BRAND } from "../lib/brand";
 import "./globals.css";
 
@@ -54,10 +53,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${herosCondensed.variable} h-full`}>
-      <body className="flex min-h-full flex-col">
-        {children}
-        <WakeNote />
-      </body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

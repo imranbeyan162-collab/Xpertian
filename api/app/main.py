@@ -66,10 +66,12 @@ start_in_background()
 
 app = FastAPI(title="Xpertia API")
 
-# Only our own website is allowed to talk to this API from a browser. Online, WEB_ORIGIN is its real address.
+# When the website has another address than the API, like on your own computer, the browser only lets it in
+# if we name it here. Online they share one address, so WEB_ORIGIN is empty there.
+WEB_ORIGIN = os.getenv("WEB_ORIGIN", "http://localhost:3000").rstrip("/")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("WEB_ORIGIN", "http://localhost:3000").rstrip("/")],
+    allow_origins=[WEB_ORIGIN] if WEB_ORIGIN else [],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

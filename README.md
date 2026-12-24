@@ -23,8 +23,15 @@ one is shown: `venv\Scripts\python -m app.new_password their_username`
 
 ## Put it online
 
-`render.yaml` describes both parts for [Render](https://render.com): New, then Blueprint, then this repository. It asks for
-the values from `api/.env`. Nothing goes online by itself afterwards: press Deploy for a new version.
+Online, the website and the API are one program with one address: `api/app/online.py` gives out the finished pages, and
+the API lives under `/api`. The `Dockerfile` puts it together, and `railway.json` tells [Railway](https://railway.com) how
+to run it. Another host that runs Docker works too.
+
+It needs two secret values in the settings of the host, never in a file: `DATABASE_URL` and a new `SECRET_KEY` of at least
+32 characters. For voice chat it also needs the three `LIVEKIT_` values, and for "Own topic" the `GROQ_API_KEY`.
+
+To try it on your own computer, build the website with `NEXT_PUBLIC_API_URL=/api` and run
+`venv\Scripts\python -m uvicorn app.online:app` in `api/`.
 
 ## Check it
 

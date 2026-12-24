@@ -1,8 +1,6 @@
 // web/lib/api.ts
 // The one place the website talks to the API from.
 
-import { startWaiting } from "./waiting";
-
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export type User = {
@@ -289,10 +287,6 @@ function readErrorMessage(data: unknown): string {
 
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const hasBody = options.body !== undefined;
-  // Loading and logging in are quick, so when they aren't, the server is waking up.
-  // Other things, like the AI writing questions, may take a while.
-  const quick = options.method === undefined || path.startsWith("/auth/");
-  const stopWaiting = quick ? startWaiting() : null;
 
   let response: Response;
   try {
@@ -306,8 +300,6 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     });
   } catch {
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
-  } finally {
-    stopWaiting?.();
   }
 
   const data: unknown = await response.json().catch(() => null);

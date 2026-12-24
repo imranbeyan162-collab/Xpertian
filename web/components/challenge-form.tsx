@@ -17,7 +17,8 @@ import { Logo } from "./logo";
 
 // One of our own topics, by its key, or a topic you name yourself
 const OWN = "own";
-const MODES = [...TOPICS.map((topic) => ({ value: topic.key, label: topic.name })), { value: OWN, label: "Own topic" }];
+const OUR_MODES = TOPICS.map((topic) => ({ value: topic.key, label: topic.name }));
+const ALL_MODES = [...OUR_MODES, { value: OWN, label: "Own topic" }];
 
 const QUESTION_COUNTS = [3, 5, 10, 15, 20];
 
@@ -85,7 +86,9 @@ export function ChallengeForm() {
   const rival = (useSearchParams().get("with") ?? "").toLowerCase();
   const [friend, setFriend] = useState<Profile | null>(null);
 
-  const [mode, setMode] = useState(MODES[0].value);
+  const [mode, setMode] = useState(OUR_MODES[0].value);
+  // The AI writes your own topic, and it isn't switched on everywhere
+  const [ownOpen, setOwnOpen] = useState(false);
   const [topic, setTopic] = useState("");
   const [questionCount, setQuestionCount] = useState(10);
   const [points, setPoints] = useState<MyPoints | null>(null);
@@ -108,6 +111,13 @@ export function ChallengeForm() {
       })
       .catch(() => {
         // The waiting room shows the level too, so this can be left out
+      });
+    api<{ open: boolean }>("/challenges/own-topic")
+      .then((answer) => {
+        if (!cancelled) setOwnOpen(answer.open);
+      })
+      .catch(() => {
+        // Then it stays hidden, and our own topics still work
       });
     return () => {
       cancelled = true;
@@ -207,7 +217,7 @@ export function ChallengeForm() {
         )}
 
         <div role="group" aria-label="What it's about" className="mt-10 inline-flex rounded-full border border-line bg-panel p-1">
-          {MODES.map((choice) => (
+          {(ownOpen ? ALL_MODES : OUR_MODES).map((choice) => (
             <button
               key={choice.value}
               type="button"

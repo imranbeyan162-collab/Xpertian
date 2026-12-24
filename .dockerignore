@@ -1,0 +1,13 @@
+# Never goes into the box: secrets, and things that are made again inside it
+**/.env
+**/.env.*
+.git
+.claude
+**/node_modules
+**/.next
+**/out
+**/venv
+**/.venv
+**/__pycache__
+api/tests
+web/tests

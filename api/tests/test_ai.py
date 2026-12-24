@@ -42,3 +42,10 @@ def test_the_checker_never_sees_the_writers_answers(asked):
 def test_the_ai_is_always_told_to_write_in_english(asked):
     ai.generate_quiz("Sums", 4, "easy")
     assert "Always write the title, the questions and the options in English" in asked[0][0]["content"]
+
+
+@pytest.mark.parametrize("key, open_now", [("", False), ("a-practice-key", True)])
+def test_own_topics_are_only_offered_when_the_ai_has_a_key(sign_up, monkeypatch, key, open_now):
+    monkeypatch.setenv("GROQ_API_KEY", key)
+    assert sign_up("maya").get("/challenges/own-topic").json() == {"open": open_now}
+

@@ -170,6 +170,11 @@ def _seconds_to_wait(response: httpx.Response) -> float:
         return 60.0
 
 
+def is_ready() -> bool:
+    """Whether the AI has a key here. Online it may not, because playing with our own questions works without it."""
+    return bool(os.getenv("GROQ_API_KEY"))
+
+
 def _ask(
     messages: list[dict],
     schema_name: str,

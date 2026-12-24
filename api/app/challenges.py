@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.ai import AIError, generate_quiz
+from app.ai import AIError, generate_quiz, is_ready
 from app.auth import get_current_user
 from app.bank import level_for
 from app.clock import seconds_to_choose, usual_seconds
@@ -116,6 +116,12 @@ def challenge_from_bank(
         source="bank",
         planned_count=data.question_count,
     )
+
+
+@router.get("/own-topic")
+def own_topic(user: User = Depends(get_current_user)) -> dict[str, bool]:
+    """Whether people can choose their own topic, which the AI writes. The website hides that choice when they can't."""
+    return {"open": is_ready()}
 
 
 @router.post("/generate", response_model=ChallengeSummary, status_code=status.HTTP_201_CREATED)
