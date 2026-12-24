@@ -245,7 +245,7 @@ def test_nobody_can_choose_a_level_or_a_time(sign_up):
 
 def test_the_level_follows_your_points_in_that_topic(sign_up, give_points):
     maya = sign_up("maya")
-    give_points("maya", "geometry", 2100)
+    give_points("maya", "geometry", 2100), give_points("maya", "math", 100)
     seen = {}
     for topic in ("geometry", "math"):
         code = maya.create_challenge(topic, count=10)
@@ -343,7 +343,7 @@ def test_the_winner_gains_and_nobody_goes_below_zero(room):
 
 def test_geometry_points_stay_apart_from_mixed_maths(room, give_points):
     code, (maya, omar) = room("maya", "omar", topic="geometry")
-    give_points("maya", "math", 3000), give_points("omar", "geometry", 390)
+    give_points("maya", "math", 3000), give_points("maya", "geometry", 0), give_points("omar", "geometry", 390)
     lobby = maya.get(f"/play/{code}").json()
     assert lobby["points_on"] and (lobby["topic_name"], lobby["points_by_place"]) == ("Geometry", [100, 0])
     maya.post(f"/play/{code}/start")
@@ -352,7 +352,8 @@ def test_geometry_points_stay_apart_from_mixed_maths(room, give_points):
     done = maya.game(code)
     assert (done["topic_name"], done["your_total"]) == ("Geometry", 100)
     assert (maya.points("geometry"), maya.points("math")) == (100, 3000)
-    assert (omar.points("geometry"), omar.points("math")) == (390, 0)
+    # Omar never played Mixed maths, so that's only where they would start
+    assert (omar.points("geometry"), omar.points("math")) == (390, 195)
 
 
 def test_each_player_sees_what_the_game_is_worth_to_them(room, give_points):

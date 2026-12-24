@@ -231,6 +231,10 @@ export type TopicPoints = {
   level: number;
   played: number;
   won: number;
+  // The topic these points come from when you haven't played this one yet, like "Geometry". Empty otherwise.
+  start_from: string;
+  // How many point challenges you have left today. null when there's no daily total for you here.
+  left_today: number | null;
 };
 
 export type MyPoints = {

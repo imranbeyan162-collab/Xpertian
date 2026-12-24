@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError, type ChallengeSummary, type Connections, type Invitation, type MyPoints, type TopicPoints, type User } from "../lib/api";
 import { OPEN_FIELDS } from "../lib/fields";
 import { countQuestions, describeChallenge, firstName, formatTimer, greeting, nameOf, secondsEach } from "../lib/format";
-import { POINTS_PER_LEVEL, TOP_LEVEL } from "../lib/points";
+import { describeProgress, POINTS_PER_LEVEL, TOP_LEVEL } from "../lib/points";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../lib/styles";
 import { AppHeader } from "./app-header";
 import { Avatar } from "./avatar";
@@ -30,7 +30,8 @@ function TopicRow({ topic }: { topic: TopicPoints }) {
           <p className="text-[15px] font-semibold text-ink">{topic.name}</p>
           <p className="mt-0.5 text-sm text-graphite">Level {topic.level}</p>
         </div>
-        <p className="font-display text-4xl font-bold leading-none tabular-nums text-ink">
+        {/* Grey while it's only where you'd start: these points aren't yours yet */}
+        <p className={`font-display text-4xl font-bold leading-none tabular-nums ${topic.start_from ? "text-graphite" : "text-ink"}`}>
           {topic.points.toLocaleString("en")}
           <span className="sr-only"> points</span>
         </p>
@@ -39,7 +40,7 @@ function TopicRow({ topic }: { topic: TopicPoints }) {
         <div className="h-full rounded-full bg-brand" style={{ width: `${top ? 100 : (intoLevel / POINTS_PER_LEVEL) * 100}%` }} />
       </div>
       <p className="mt-2 flex flex-wrap justify-between gap-x-4 text-sm text-graphite">
-        <span>{top ? "The hardest questions, and your points keep counting" : `${POINTS_PER_LEVEL - intoLevel} more points to level ${topic.level + 1}`}</span>
+        <span>{describeProgress(topic)}</span>
         <span>{topic.played === 0 ? "Not played yet" : `${topic.played} played, ${topic.won} won`}</span>
       </p>
     </li>

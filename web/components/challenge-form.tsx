@@ -9,7 +9,7 @@ import { api, ApiError, type ChallengeRequest, type ChallengeSummary, type MyPoi
 import { BRAND } from "../lib/brand";
 import { isOpenField, TOPICS } from "../lib/fields";
 import { firstName, nameOf } from "../lib/format";
-import { MAX_APART } from "../lib/points";
+import { describeLeftToday, describeLevel, MAX_APART } from "../lib/points";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, LABEL, TEXT_BUTTON } from "../lib/styles";
 import { useCurrentUser } from "../lib/use-current-user";
 import { Avatar } from "./avatar";
@@ -67,12 +67,13 @@ function LevelNote({ field, topic, points }: { field: string; topic: string; poi
   return (
     <div className="rounded-xl bg-mist px-4 py-4 text-sm leading-relaxed text-ink">
       <p className="font-semibold" aria-busy={!mine}>
-        {mine ? `You're at level ${mine.level} in ${mine.name}, with ${mine.points.toLocaleString("en")} points.` : "Checking your level…"}
+        {mine ? describeLevel(mine) : "Checking your level…"}
       </p>
       <p className="mt-1 text-graphite">
         Your points decide how hard the questions are and how long you get for each one. With friends, it&apos;s everyone&apos;s
         average. Points count for 2 to 10 players who are at most {MAX_APART} points apart.
       </p>
+      {typeof mine?.left_today === "number" && <p className="mt-1 text-graphite">{describeLeftToday(mine.left_today)}</p>}
     </div>
   );
 }

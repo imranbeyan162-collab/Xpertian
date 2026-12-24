@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { FIELDS, isOpenField, OPEN_FIELDS, TOPICS } from "../lib/fields.ts";
 import { describeChallenge, describeOpponents, formatClock, formatDuration, ordinal, secondsEach } from "../lib/format.ts";
-import { formatPoints, MAX_APART, pointsByPlace, POINTS_PER_LEVEL } from "../lib/points.ts";
+import { describeLeftToday, describeLevel, describeProgress, formatPoints, MAX_APART, pointsByPlace, POINTS_PER_LEVEL } from "../lib/points.ts";
 import { isAnswered, splitMaths } from "../lib/questions.ts";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -55,6 +55,15 @@ test("numbers read well", () => {
   assert.equal(describeOpponents(41, 60), "beat 41 of 60 opponents");
   assert.equal(describeOpponents(1, 1), "beat 1 of 1 opponent");
   assert.equal(describeOpponents(0, 3), "played 3 opponents");
+  const maths = { key: "math", name: "Mixed maths", points: 400, level: 1, played: 0, won: 0, start_from: "Geometry", left_today: null };
+  assert.equal(describeProgress(maths), "You'll start at 400, because of your Geometry points");
+  assert.equal(describeLevel(maths), "You'll start Mixed maths at level 1 with 400 points, because of your Geometry points.");
+  assert.equal(describeProgress({ ...maths, start_from: "", points: 1620, level: 4 }), "380 more points to level 5");
+  assert.equal(describeLevel({ ...maths, start_from: "", points: 1620, level: 4 }), "You're at level 4 in Mixed maths, with 1,620 points.");
+  assert.match(describeProgress({ ...maths, start_from: "", points: 5200, level: 10 }), /keep counting/);
+  assert.match(describeLeftToday(3), /^You have 3 challenges for points left today/);
+  assert.match(describeLeftToday(1), /^You have 1 challenge for points/);
+  assert.match(describeLeftToday(0), /just for fun/);
   assert.equal(formatClock(65), "1:05");
   assert.equal(formatDuration(90), "1 min 30 sec");
   assert.equal(describeChallenge(10, secondsEach(312, 10)), "10 questions, about 30 seconds each");

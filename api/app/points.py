@@ -7,6 +7,8 @@ The rule (the website shows the same one, and shared/points-table.json has examp
 - Against one person you win or lose that amount once. In a bigger group it's shared out by place:
   first of ten wins it 5 times, last of ten loses it 5 times, and the middle gets about nothing.
 - Players who tie share the points of their places. Nobody goes below 0.
+- In a new topic you start at half of your best topic, so strong players don't begin among beginners.
+- Only so many challenges a day count, so friends can't lose to each other on purpose all day.
 """
 
 import uuid
@@ -15,7 +17,7 @@ from fractions import Fraction
 from itertools import combinations
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
@@ -35,6 +37,11 @@ AMOUNTS = ((1000, 100, 0), (2000, 50, 25), (None, 25, 25))
 MOST_APART = 400
 # The same two people can play this many point challenges together in a day
 DAILY_PAIR_LIMIT = 3
+# From this many points on, only this many point challenges a day count, no matter against whom
+STRONG = 2000
+DAILY_LIMIT = 5
+# Nobody starts a new topic above this
+MOST_AT_START = 1000
 
 OWN_TOPIC = "Just for fun: points only come from Xpertia's own questions."
 NO_TOPIC = "Just for fun: this topic doesn't give points."
@@ -43,6 +50,7 @@ TOO_FEW = "Points count once at least 2 people play."
 TOO_MANY = "Just for fun: points count for 2 to 10 players."
 TOO_FAR = f"Just for fun: your points are more than {MOST_APART} apart."
 TOO_OFTEN = "Just for fun: some of you have already played 3 point challenges together today."
+ENOUGH_TODAY = f"Just for fun: someone here has already played their {DAILY_LIMIT} point challenges for today."
 
 router = APIRouter(prefix="/points", tags=["points"])
 
@@ -98,6 +106,22 @@ def shared_places(tie_keys: list) -> list[Fraction]:
     return result
 
 
+def starting_points(best: int) -> int:
+    """Where someone starts in a new topic, from the points in their best one."""
+    return min(MOST_AT_START, best // 2)
+
+
+def points_in(topic: str, played: dict[str, int]) -> tuple[int, str]:
+    """Someone's points in a topic. If they never played it for points, that's where they would start,
+    together with the topic it comes from. played has their points in every topic they did play."""
+    if topic in played:
+        return played[topic], ""
+    related = [key for key in played if key in TOPICS and TOPICS[key].field == TOPICS[topic].field]
+    best = max(related, key=lambda key: played[key], default="")
+    start = starting_points(played[best]) if best else 0
+    return start, best if start else ""
+
+
 def busiest_pair(entries: list[tuple], players: list) -> int:
     """The most point challenges any two of these players have played together.
     entries are (challenge_id, user_id) pairs from the last day."""
@@ -111,11 +135,20 @@ def busiest_pair(entries: list[tuple], players: list) -> int:
     return most
 
 
+def used_today(entries: list[tuple], player) -> int:
+    """How many of today's point challenges count towards someone's daily limit: the ones they played with
+    STRONG points or more. entries are (challenge_id, user_id, points before) from the last day, and the
+    points are None while a challenge is still running."""
+    return sum(1 for _, user_id, before in entries if user_id == player and (before is None or before >= STRONG))
+
+
 def decide(
-    source: str, topic: str, player_fields: list[str], scores: list[int], pair_count: int
+    source: str, topic: str, player_fields: list[str], scores: list[int], pair_count: int, strong_count: int = 0
 ) -> tuple[bool, str]:
     """Whether a challenge gives points, and if not, why.
-    player_fields are the players' own fields, and scores their points in the challenge's topic."""
+    player_fields are the players' own fields, and scores their points in the challenge's topic.
+    pair_count is the most that two of them played together today, and strong_count the most that someone
+    with STRONG points or more has used up of their daily limit."""
     if source != "bank":
         return False, OWN_TOPIC
     if topic not in TOPICS:
@@ -130,6 +163,8 @@ def decide(
         return False, TOO_FAR
     if pair_count >= DAILY_PAIR_LIMIT:
         return False, TOO_OFTEN
+    if strong_count >= DAILY_LIMIT:
+        return False, ENOUGH_TODAY
     return True, ""
 
 
@@ -137,15 +172,40 @@ def decide(
 
 
 def scores_of(db: Session, topic: str, user_ids: list) -> dict:
-    """Each person's points in a topic. People who never played it have 0."""
+    """Each person's points in a topic. For people who never played it, that's where they would start."""
     if not user_ids or topic not in TOPICS:
         return {}
-    rows = db.execute(
-        select(FieldScore.user_id, FieldScore.points).where(
-            FieldScore.field == topic, FieldScore.user_id.in_(user_ids)
+    played: dict = {user_id: {} for user_id in user_ids}
+    for user_id, key, points in db.execute(
+        select(FieldScore.user_id, FieldScore.field, FieldScore.points).where(
+            FieldScore.user_id.in_(user_ids), FieldScore.played > 0
         )
-    ).all()
-    return {user_id: points for user_id, points in rows}
+    ):
+        played[user_id][key] = points
+    return {user_id: points_in(topic, theirs)[0] for user_id, theirs in played.items()}
+
+
+def started_today(db: Session, user_ids: list) -> list[tuple]:
+    """The point challenges these people started in the last day: (challenge_id, user_id, points before).
+    The ones that are still running are here too, so starting many at once doesn't get around a limit."""
+    one_day_ago = datetime.now(timezone.utc) - timedelta(days=1)
+    rows = db.execute(
+        select(Participant.challenge_id, Participant.user_id, PointsEntry.total - PointsEntry.change)
+        .join(Challenge, Challenge.id == Participant.challenge_id)
+        .outerjoin(
+            PointsEntry,
+            and_(
+                PointsEntry.challenge_id == Participant.challenge_id,
+                PointsEntry.user_id == Participant.user_id,
+            ),
+        )
+        .where(
+            Participant.user_id.in_(user_ids),
+            Challenge.gives_points.is_(True),
+            Challenge.started_at >= one_day_ago,
+        )
+    )
+    return [tuple(row) for row in rows]
 
 
 def check_points(db: Session, challenge: Challenge) -> tuple[bool, str]:
@@ -157,18 +217,14 @@ def check_points(db: Session, challenge: Challenge) -> tuple[bool, str]:
     if not quick[0]:
         return quick
     scores = scores_of(db, challenge.field, user_ids)
-    one_day_ago = datetime.now(timezone.utc) - timedelta(days=1)
-    entries = db.execute(
-        select(PointsEntry.challenge_id, PointsEntry.user_id).where(
-            PointsEntry.user_id.in_(user_ids), PointsEntry.created_at >= one_day_ago
-        )
-    ).all()
+    entries = started_today(db, user_ids)
     return decide(
         challenge.source,
         challenge.field,
         player_fields,
         [scores.get(user_id, 0) for user_id in user_ids],
-        busiest_pair([(row[0], row[1]) for row in entries], user_ids),
+        busiest_pair([(challenge_id, user_id) for challenge_id, user_id, _ in entries], user_ids),
+        max((used_today(entries, user_id) for user_id in user_ids if scores.get(user_id, 0) >= STRONG), default=0),
     )
 
 
@@ -205,6 +261,7 @@ def settle(db: Session, challenge_id) -> None:
         order = final_order(challenge)
         shares = shared_places([key for _, key in order])
         user_ids = sorted(participant.user_id for participant, _ in order)
+        starts = scores_of(db, challenge.field, user_ids)
         # Make sure everyone has a row for this topic, then lock the rows in a fixed order
         db.execute(
             insert(FieldScore)
@@ -229,6 +286,9 @@ def settle(db: Session, challenge_id) -> None:
         winning_key = keys[0]
         for (participant, key), share in zip(order, shares):
             row = rows[participant.user_id]
+            if row.played == 0:
+                # Their first challenge for points in this topic
+                row.points = starts[participant.user_id]
             before = row.points
             row.points = max(0, before + worth(share, before))
             row.played += 1
@@ -301,11 +361,17 @@ def my_points(
     """Your points and level in every topic of your field, plus points you kept from other fields.
     Every topic keeps its own points: they're never added together."""
     settle_my_finished(db, user)
-    rows = {row.field: row for row in db.scalars(select(FieldScore).where(FieldScore.user_id == user.id))}
+    rows = {
+        row.field: row
+        for row in db.scalars(select(FieldScore).where(FieldScore.user_id == user.id, FieldScore.played > 0))
+    }
+    played = {key: row.points for key, row in rows.items()}
+    strong = any(points >= STRONG for points in played.values())
+    left_today = max(0, DAILY_LIMIT - used_today(started_today(db, [user.id]), user.id)) if strong else None
 
-    def points_in(key: str) -> MyTopicPoints:
+    def in_topic(key: str) -> MyTopicPoints:
         row = rows.get(key)
-        points = row.points if row else 0
+        points, start_from = points_in(key, played)
         return MyTopicPoints(
             key=key,
             name=topic_name(key),
@@ -313,12 +379,14 @@ def my_points(
             level=level_for(points),
             played=row.played if row else 0,
             won=row.won if row else 0,
+            start_from=topic_name(start_from),
+            left_today=left_today if points >= STRONG else None,
         )
 
     mine = [key for key, topic in TOPICS.items() if topic.field == user.field]
-    others = [points_in(key) for key, row in rows.items() if key not in mine and topic_name(key) and row.played > 0]
+    others = [in_topic(key) for key in rows if key not in mine and topic_name(key)]
     return MyPointsOut(
         field=user.field,
-        topics=[points_in(key) for key in mine],
+        topics=[in_topic(key) for key in mine],
         others=sorted(others, key=lambda topic: (-topic.points, topic.name)),
     )

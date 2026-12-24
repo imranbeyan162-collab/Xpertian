@@ -32,6 +32,7 @@ To have the API do it a little at a time all day, set `BANK_DAILY_REQUESTS=70` i
 Every topic, like geometry, has its own points. Every 500 points is one level, from 1 to 10, and the level decides how
 hard the questions are and how long each one may take. The players never choose it. The rule for winning and losing
 points is in `api/app/points.py`, and `shared/points-table.json` keeps the website's copy the same.
+In a new topic people start at half of their best one, at most 1,000. From 2,000 points, 5 point challenges a day count.
 What a profile shows about someone's matches is worked out in `api/app/record.py`.
 
 ## Open another topic

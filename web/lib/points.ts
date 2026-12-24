@@ -1,6 +1,8 @@
 // web/lib/points.ts
 // How a challenge turns places into points. The server uses the same rule.
 
+import type { TopicPoints } from "./api";
+
 // A challenge has 2 to 10 players
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
@@ -43,6 +45,28 @@ export function pointsByPlace(players: number, yourPoints: number): number[] {
     }
   }
   return points;
+}
+
+// "400 more points to level 3", or where you'll start in a topic you haven't played yet
+export function describeProgress(topic: TopicPoints): string {
+  if (topic.start_from) return `You'll start at ${topic.points.toLocaleString("en")}, because of your ${topic.start_from} points`;
+  if (topic.level >= TOP_LEVEL) return "The hardest questions, and your points keep counting";
+  return `${topic.level * POINTS_PER_LEVEL - topic.points} more points to level ${topic.level + 1}`;
+}
+
+// The same in a full sentence, for when you're about to play
+export function describeLevel(topic: TopicPoints): string {
+  const points = topic.points.toLocaleString("en");
+  return topic.start_from
+    ? `You'll start ${topic.name} at level ${topic.level} with ${points} points, because of your ${topic.start_from} points.`
+    : `You're at level ${topic.level} in ${topic.name}, with ${points} points.`;
+}
+
+// Strong players can only win or lose points a few times a day. Playing for fun has no limit.
+export function describeLeftToday(left: number): string {
+  return left > 0
+    ? `You have ${left} ${left === 1 ? "challenge" : "challenges"} for points left today. After that, you can keep playing just for fun.`
+    : "You've played all your challenges for points today. You can keep playing just for fun.";
 }
 
 // +25, 0 and −15 (with a real minus sign, which lines up better with the plus)

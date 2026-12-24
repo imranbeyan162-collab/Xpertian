@@ -402,6 +402,10 @@ class MyTopicPoints(BaseModel):
     level: int
     played: int
     won: int
+    # The topic these points come from when you haven't played this one yet, like "Geometry". Empty otherwise.
+    start_from: str = ""
+    # How many point challenges you have left today. None when there's no daily total for you here.
+    left_today: int | None = None
 
 
 class MyPointsOut(BaseModel):
@@ -409,7 +413,7 @@ class MyPointsOut(BaseModel):
 
     # Your field now, like "medicine", or "other". Empty until you pick one.
     field: str
-    # The topics of your field, with 0 points where you haven't played yet. Empty when your field isn't open.
+    # The topics of your field. Where you haven't played yet, it says where you'd start. Empty when your field isn't open.
     topics: list[MyTopicPoints]
     # Points you kept from other fields you played before, most first
     others: list[MyTopicPoints]

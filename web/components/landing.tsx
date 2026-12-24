@@ -117,7 +117,8 @@ export function Landing() {
                   <dt className="text-[15px] font-semibold text-ink">Your points set the level</dt>
                   <dd className="mt-1 text-[15px] leading-relaxed text-graphite">
                     Every 500 points is a new level. Nobody picks easy questions: the higher you get, the tougher
-                    they are. Geometry and mixed maths each have their own points.
+                    they are. Geometry and mixed maths each have their own points, and in a new topic you start at
+                    half of your best one.
                   </dd>
                 </div>
                 <div className="border-t border-rule pt-4">
@@ -129,7 +130,8 @@ export function Landing() {
                 <div className="border-t border-rule pt-4">
                   <dt className="text-[15px] font-semibold text-ink">Friends count too</dt>
                   <dd className="mt-1 text-[15px] leading-relaxed text-graphite">
-                    When you&apos;re close in points, up to 3 challenges a day with the same people.
+                    When you&apos;re close in points, up to 3 challenges a day with the same people. From 2,000 points,
+                    5 a day in total.
                   </dd>
                 </div>
               </dl>

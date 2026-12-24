@@ -252,10 +252,12 @@ def start(
             status_code=status.HTTP_409_CONFLICT, detail="This challenge has already started."
         )
 
+    # One start at a time for these players, so two at the same moment can't both be the last one today that counts
+    players = sorted(participant.user_id for participant in challenge.participants)
+    db.execute(select(User.id).where(User.id.in_(players)).order_by(User.id).with_for_update(key_share=True))
     # Decide now, for good, whether this challenge gives points
     challenge.gives_points, challenge.points_note = check_points(db, challenge)
     if challenge.source == "bank":
-        players = [participant.user_id for participant in challenge.participants]
         challenge.level = level_of(challenge, db)
         picked = pick_questions(db, challenge.field, players, challenge.level, challenge.planned_count)
         if len(picked) < challenge.planned_count:
