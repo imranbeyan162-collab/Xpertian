@@ -225,8 +225,9 @@ def settle(db: Session, challenge_id) -> None:
                 .with_for_update()
             )
         }
-        winning_key = order[0][1]
-        for place, ((participant, key), share) in enumerate(zip(order, shares), start=1):
+        keys = [key for _, key in order]
+        winning_key = keys[0]
+        for (participant, key), share in zip(order, shares):
             row = rows[participant.user_id]
             before = row.points
             row.points = max(0, before + worth(share, before))
@@ -238,7 +239,8 @@ def settle(db: Session, challenge_id) -> None:
                     user_id=participant.user_id,
                     challenge_id=challenge.id,
                     field=challenge.field,
-                    place=place,
+                    # Players who tied have the same place: 1st, 1st, 3rd
+                    place=keys.index(key) + 1,
                     players=len(order),
                     change=row.points - before,
                     total=row.points,
@@ -272,6 +274,8 @@ def settle_my_finished(db: Session, user: User) -> None:
             selectinload(Challenge.questions),
             selectinload(Challenge.participants).selectinload(Participant.answers),
         )
+        # In the order they were played, because what a win is worth depends on the points you had
+        .order_by(Challenge.started_at)
         .limit(10)
     ).all()
     finished = [challenge.id for challenge in waiting if clock(challenge)[0] == "finished"]

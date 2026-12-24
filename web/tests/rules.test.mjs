@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { FIELDS, isOpenField, OPEN_FIELDS, TOPICS } from "../lib/fields.ts";
-import { describeChallenge, formatClock, formatDuration, ordinal, secondsEach } from "../lib/format.ts";
+import { describeChallenge, describeOpponents, formatClock, formatDuration, ordinal, secondsEach } from "../lib/format.ts";
 import { formatPoints, MAX_APART, pointsByPlace, POINTS_PER_LEVEL } from "../lib/points.ts";
 import { isAnswered, splitMaths } from "../lib/questions.ts";
 
@@ -52,6 +52,9 @@ test("numbers read well", () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 112].map(ordinal), [
     "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "112th",
   ]);
+  assert.equal(describeOpponents(41, 60), "beat 41 of 60 opponents");
+  assert.equal(describeOpponents(1, 1), "beat 1 of 1 opponent");
+  assert.equal(describeOpponents(0, 3), "played 3 opponents");
   assert.equal(formatClock(65), "1:05");
   assert.equal(formatDuration(90), "1 min 30 sec");
   assert.equal(describeChallenge(10, secondsEach(312, 10)), "10 questions, about 30 seconds each");

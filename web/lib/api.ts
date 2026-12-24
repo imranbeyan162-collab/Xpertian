@@ -40,6 +40,33 @@ export type Profile = {
   shared_interests: string[];
 };
 
+// How someone does in one topic
+export type TopicRecord = {
+  key: string;
+  name: string;
+  points: number;
+  level: number;
+  // How many opponents they finished ahead of, out of everyone they met
+  beaten: number;
+  met: number;
+  // Their places in the latest challenges, newest first
+  latest: { place: number; players: number }[];
+};
+
+// You against one other person. Ties are the matches that are left over.
+export type Versus = {
+  matches: number;
+  won: number;
+  lost: number;
+};
+
+// The topics someone plays for points, best first
+export type PersonRecord = {
+  topics: TopicRecord[];
+  // Null when you look at yourself
+  versus: Versus | null;
+};
+
 export type ProfileUpdate = {
   display_name: string;
   headline: string;

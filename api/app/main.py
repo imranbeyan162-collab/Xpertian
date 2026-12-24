@@ -13,6 +13,7 @@ from app.invitations import router as invitations_router
 from app.people import router as people_router
 from app.play import router as play_router
 from app.points import router as points_router
+from app.record import router as record_router
 
 # Create any tables that don't exist yet
 Base.metadata.create_all(bind=engine)
@@ -73,6 +74,7 @@ app.include_router(invitations_router)
 app.include_router(people_router)
 app.include_router(play_router)
 app.include_router(points_router)
+app.include_router(record_router)
 
 
 @app.get("/health")

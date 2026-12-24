@@ -275,6 +275,7 @@ class PointsEntry(Base):
         ForeignKey("challenges.id", ondelete="CASCADE"), index=True
     )
     field: Mapped[str] = mapped_column(String(30))
+    # Players who tied have the same place
     place: Mapped[int]
     players: Mapped[int]
     # How much this person's points went up or down, and where they ended

@@ -2,15 +2,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
-import { api, ApiError, type ChallengeRequest, type ChallengeSummary, type MyPoints } from "../lib/api";
+import { api, ApiError, type ChallengeRequest, type ChallengeSummary, type MyPoints, type Profile } from "../lib/api";
 import { BRAND } from "../lib/brand";
 import { isOpenField, TOPICS } from "../lib/fields";
+import { firstName, nameOf } from "../lib/format";
 import { MAX_APART } from "../lib/points";
 import { ALERT, BIG_PRIMARY_BUTTON, HEADLINE, LABEL, TEXT_BUTTON } from "../lib/styles";
 import { useCurrentUser } from "../lib/use-current-user";
+import { Avatar } from "./avatar";
 import { Logo } from "./logo";
 
 // One of our own topics, by its key, or a topic you name yourself
@@ -78,6 +80,9 @@ function LevelNote({ field, topic, points }: { field: string; topic: string; poi
 export function ChallengeForm() {
   const router = useRouter();
   const [user] = useCurrentUser();
+  // Who you came to challenge, from the button on their profile
+  const rival = (useSearchParams().get("with") ?? "").toLowerCase();
+  const [friend, setFriend] = useState<Profile | null>(null);
 
   const [mode, setMode] = useState(MODES[0].value);
   const [topic, setTopic] = useState("");
@@ -108,6 +113,24 @@ export function ChallengeForm() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!rival) {
+      return;
+    }
+    let cancelled = false;
+    api<Profile>(`/people/u/${encodeURIComponent(rival)}`)
+      .then((person) => {
+        // Only connections can be invited
+        if (!cancelled) setFriend(person.relation === "connected" ? person : null);
+      })
+      .catch(() => {
+        // You can still make the challenge and invite people in the waiting room
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rival]);
+
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) {
@@ -126,6 +149,10 @@ export function ChallengeForm() {
         method: "POST",
         body: request,
       });
+      if (rival) {
+        // If this doesn't work, the waiting room still has a button to invite them
+        await api(`/play/${made.join_code}/invite`, { method: "POST", body: { username: rival } }).catch(() => {});
+      }
       // Straight to the waiting room, to invite people and start
       router.push(`/play?code=${made.join_code}`);
     } catch (err) {
@@ -168,6 +195,15 @@ export function ChallengeForm() {
         <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-graphite">
           The questions and answers stay hidden from everyone, you included, so you can play too.
         </p>
+
+        {friend && (
+          <div className="mt-8 flex items-center gap-3">
+            <Avatar name={nameOf(friend)} username={friend.username} avatarUrl={friend.avatar_url} size="md" online={friend.online} />
+            <p className="min-w-0 text-[15px] text-ink">
+              <bdi className="font-semibold">{firstName(friend.display_name, friend.username)}</bdi> gets an invitation when you create it.
+            </p>
+          </div>
+        )}
 
         <div role="group" aria-label="What it's about" className="mt-10 inline-flex rounded-full border border-line bg-panel p-1">
           {MODES.map((choice) => (

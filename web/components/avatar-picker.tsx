@@ -146,7 +146,7 @@ export function AvatarPicker({ name, username, avatarUrl, onChange }: AvatarPick
               </button>
             )}
           </div>
-          <p className="text-xs text-graphite">A clear photo of your face helps people recognise you.</p>
+          <p className="text-xs text-graphite">A photo or picture you like.</p>
         </div>
       </div>
 

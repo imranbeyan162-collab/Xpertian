@@ -44,6 +44,13 @@ export function secondsEach(seconds: number, questionCount: number): number {
   return Math.round(seconds / Math.max(1, questionCount) / 5) * 5;
 }
 
+// "beat 41 of 60 opponents". Someone who hasn't beaten anyone yet "played 3 opponents":
+// everyone can see this, and nobody should be ashamed of starting.
+export function describeOpponents(beaten: number, met: number): string {
+  const opponents = `${met.toLocaleString("en")} ${met === 1 ? "opponent" : "opponents"}`;
+  return beaten > 0 ? `beat ${beaten.toLocaleString("en")} of ${opponents}` : `played ${opponents}`;
+}
+
 // 1 -> "1st", 2 -> "2nd", 11 -> "11th", 23 -> "23rd"
 export function ordinal(place: number): string {
   const lastTwo = place % 100;

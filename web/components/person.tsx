@@ -5,19 +5,21 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { api, ApiError, type Profile } from "../lib/api";
-import { nameOf } from "../lib/format";
-import { ALERT, HEADLINE, TEXT_BUTTON } from "../lib/styles";
+import { api, ApiError, type PersonRecord, type Profile } from "../lib/api";
+import { firstName, nameOf } from "../lib/format";
+import { ALERT, HEADLINE, SMALL_PRIMARY_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { useRequiredUser } from "../lib/use-current-user";
 import { AppHeader } from "./app-header";
 import { Avatar } from "./avatar";
 import { ConnectButtons } from "./person-row";
+import { RecordSection } from "./record";
 
 // One person's public profile, opened from a link like /person?u=sara_99
 export function Person() {
   const user = useRequiredUser();
   const username = (useSearchParams().get("u") ?? "").toLowerCase();
   const [person, setPerson] = useState<Profile | null>(null);
+  const [record, setRecord] = useState<PersonRecord | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   const loggedIn = user !== null;
@@ -27,9 +29,14 @@ export function Person() {
       return;
     }
     let cancelled = false;
-    api<Profile>(`/people/u/${encodeURIComponent(username)}`)
-      .then((result) => {
-        if (!cancelled) setPerson(result);
+    const address = `/people/u/${encodeURIComponent(username)}`;
+    // The profile is still worth showing when only the matches can't be loaded
+    Promise.all([api<Profile>(address), api<PersonRecord>(`${address}/record`).catch(() => null)])
+      .then(([profile, matches]) => {
+        if (cancelled) return;
+        setPerson(profile);
+        setRecord(matches);
+        setProblem(null);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -61,7 +68,7 @@ export function Person() {
         )}
 
         {person && (
-          <article className="mt-8">
+          <article className="mt-6 sm:mt-8">
             <div className="flex flex-wrap items-end justify-between gap-6">
               <div className="flex min-w-0 items-center gap-5">
                 <Avatar
@@ -86,20 +93,27 @@ export function Person() {
                   )}
                 </div>
               </div>
-              <ConnectButtons person={person} onChanged={setPerson} />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                {person.relation === "connected" && (
+                  <Link href={`/challenges/new?with=${person.username}`} className={SMALL_PRIMARY_BUTTON}>
+                    Challenge
+                  </Link>
+                )}
+                <ConnectButtons person={person} onChanged={setPerson} />
+              </div>
             </div>
 
             {person.headline && (
-              <p dir="auto" className="mt-8 text-xl text-ink">
+              <p dir="auto" className="mt-6 text-lg text-ink sm:text-xl">
                 {person.headline}
               </p>
             )}
 
-            {person.shared_interests.length > 0 && (
-              <p className="mt-3 text-[15px] text-graphite">
-                You&apos;re both into <bdi>{person.shared_interests.join(", ")}</bdi>.
-              </p>
-            )}
+            <RecordSection
+              record={record}
+              name={firstName(person.display_name, person.username)}
+              self={person.relation === "self"}
+            />
 
             {person.bio && (
               <section className="mt-10 border-t border-rule pt-6">
@@ -120,6 +134,11 @@ export function Person() {
                     </li>
                   ))}
                 </ul>
+                {person.shared_interests.length > 0 && (
+                  <p className="mt-3 text-[15px] text-graphite">
+                    You&apos;re both into <bdi>{person.shared_interests.join(", ")}</bdi>.
+                  </p>
+                )}
               </section>
             )}
 

@@ -120,6 +120,43 @@ class ProfileOut(BaseModel):
     shared_interests: list[str]
 
 
+class Finish(BaseModel):
+    """Where someone finished in one challenge, like 2nd of 5."""
+
+    place: int
+    players: int
+
+
+class TopicRecord(BaseModel):
+    """How someone does in one topic, as other people see it."""
+
+    key: str
+    name: str
+    points: int
+    level: int
+    # How many opponents they finished ahead of, out of everyone they met
+    beaten: int
+    met: int
+    # Their places in the latest challenges, newest first
+    latest: list[Finish]
+
+
+class Versus(BaseModel):
+    """You against one other person. Ties are the matches that are left over."""
+
+    matches: int
+    won: int
+    lost: int
+
+
+class RecordOut(BaseModel):
+    """The topics someone plays for points, best first, and how you stand against them."""
+
+    topics: list[TopicRecord]
+    # Empty when you look at yourself
+    versus: Versus | None
+
+
 class ConnectionsOut(BaseModel):
     """Everyone you're connected to, plus requests waiting in both directions."""
 
