@@ -60,6 +60,7 @@ def test_a_good_question_gets_in_once(writer):
         ({"check": "sum(open(n) for n in range(3))"}, "formula failed"),
         ({"check": "sum(1 for n in range(10**9))"}, "formula failed"),
         ({"answer": "about 10"}, "short number"),
+        ({"answer": "594594/841"}, "nice number"),
         ({"answer": "12345678901234567890"}, "short number"),
         ({"text": "How many?"}, "too short"),
         ({"text": GOOD["text"] + " $"}, "maths symbols"),

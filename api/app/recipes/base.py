@@ -41,6 +41,21 @@ class Made:
 RECIPES: dict[str, Recipe] = {}
 
 
+def is_nice(answer: Fraction, level: int, area: str = "") -> bool:
+    """Whether this answer is one you can reach with pen and paper: a whole number that isn't too big,
+    or a short fraction like 17/24, 25/3 or 60.5. Players win by thinking, not by long multiplication."""
+    top, bottom = abs(answer.numerator), answer.denominator
+    if bottom == 1:
+        return top <= (1_000 if level <= 2 else 3_000 if level <= 7 else 10_000)
+    if area == "Chance":
+        # Flipping a coin a few times gives 81, 125, 243 or 256 ways, and those are easy to work out
+        return bottom <= (100 if level <= 5 else 400)
+    if top < bottom:
+        return bottom <= 100
+    # Halves, quarters, fifths and tenths are short to write with a point
+    return top <= 400 if bottom in (2, 4, 5, 10) else bottom <= 12 and top < 100
+
+
 def recipe(key: str, area: str, lowest: int, highest: int, seconds: tuple[int, ...]):
     """Add a recipe to the list."""
 
@@ -70,16 +85,21 @@ def redraw(build):
 
 
 def make(key: str, level: int, rng: Random) -> Made:
-    """Make one question with this recipe. Levels outside its range use its nearest one."""
+    """Make one question with this recipe, with a nice answer. Levels outside its range use its nearest one."""
     chosen = RECIPES[key]
     step = min(max(level, chosen.lowest), chosen.highest) - chosen.lowest
-    text, answer = chosen.build(rng, step)
-    # 0 and 1 are what people type when they guess, so mostly pick a version with another answer
-    for _ in range(3):
-        if answer not in (0, 1):
-            break
+    easy_guesses = 0
+    for _ in range(MAX_DRAWS):
         text, answer = chosen.build(rng, step)
-    return Made(text, Fraction(answer))
+        answer = Fraction(answer)
+        if not is_nice(answer, chosen.lowest + step, chosen.area):
+            continue
+        # 0 and 1 are what people type when they guess, so mostly pick a version with another answer
+        if answer in (0, 1) and easy_guesses < 3:
+            easy_guesses += 1
+            continue
+        return Made(text, answer)
+    raise RuntimeError(f"{key} found no nice answer.")
 
 
 # ---------- Writing maths ----------

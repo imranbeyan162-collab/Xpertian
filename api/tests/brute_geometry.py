@@ -282,7 +282,7 @@ def pie_slices(t):
         slant, turned = n
         r = slant * turned / 360
         h = bisect(lambda x: hypot(r, x) - slant, 0, 1000)
-        return total(lambda x: (r * x / h) ** 2, 0, h)
+        return h if "How high" in t else total(lambda x: (r * x / h) ** 2, 0, h)
     if "How many degrees" in t:
         area, edge = n
         # The area is half the radius times the edge
@@ -365,6 +365,9 @@ def round_solids(t):
     known, slant = n
     other = bisect(lambda x: hypot(known, x) - slant, 0, 1000)
     h, r = (known, other) if "cm high" in t else (other, known)
+    if "slanted outside" in t:
+        # Thin rings from the tip down to the edge
+        return total(lambda x: 2 * r * x / slant, 0, slant)
     return total(lambda x: (r * x / h) ** 2, 0, h)
 
 
@@ -425,20 +428,23 @@ def special_angles(t):
 
 def a_square_that_fits(t):
     n = floats(t)
-    if "A square with sides" in t:
-        r = dist((0, 0), (n[0] / 2, n[0]))
+    if "The square has an area" in t:
+        r = dist((0, 0), (sqrt(n[0]) / 2, sqrt(n[0])))
         return total(lambda x: 2 * x, 0, r) / 2
     if "half circle" in t:
-        side = bisect(lambda s: hypot(s / 2, s) - n[0], 0, n[0])
+        r = bisect(lambda x: x * x / 2 - n[0], 0, 1000)
+        side = bisect(lambda s: hypot(s / 2, s) - r, 0, r)
         return side * side
     if "shares the corner" in t:
         a, b = n
         return bisect(lambda s: s / a + s / b - 1, 0, max(a, b))
     if "right triangle" in t:
-        a, b, c = n
-        tip, left, right = triangle(c, a, b)
-        # At the height of the square's top, the triangle is exactly as wide as the square
-        return bisect(lambda s: c * (1 - s / tip[1]) - s, 0, tip[1])
+        # The two angles at the longest side add up to a right angle
+        corner = lambda side, piece: atan2(side, piece) - pi / 4
+        if "How long are the sides of the square" in t:
+            return bisect(lambda s: corner(s, n[0]) + corner(s, n[1]), 0, 10**4)
+        side, piece = n
+        return piece + side + bisect(lambda y: corner(side, piece) + corner(side, y), 0, 10**4)
     if "sides of" in t:
         return dist((0, 0), (n[0] / 2, n[0] / 2)) ** 2
     return area_of([around_center(n[0], 90 * i) for i in range(4)])
@@ -590,8 +596,10 @@ def pyramids(t):
     if "rectangle of" in t:
         a, b, edge = n
         h = bisect(lambda y: hypot(a / 2, b / 2, y) - edge, 0, edge)
-        return total(lambda y: a * b * (1 - y / h) ** 2, 0, h)
+        return h if "How high" in t else total(lambda y: a * b * (1 - y / h) ** 2, 0, h)
     a, h = n
+    if "What is $e^2$" in t:
+        return hypot(a / 2, a / 2, h) ** 2
     if "middle of a side" in t:
         h = bisect(lambda y: hypot(a / 2, y) - n[1], 0, n[1])
     if "volume" in t:
@@ -758,6 +766,8 @@ def circles_that_touch(t):
     if "table" in t:
         if "How far apart" in t:
             return apart(a, b)
+        if "other large circle" in t:
+            return bisect(lambda other: apart(a, b) + apart(b, other) - apart(a, other), b, 10**5)
         return bisect(lambda r: apart(a, r) + apart(r, b) - apart(a, b), 1e-9, min(a, b))
     # Centres on a line at -b and a. The fourth circle's centre is r + a, r + b and R - r away from them.
     big = a + b
@@ -815,10 +825,15 @@ def exact_area(corners):
 def the_largest_area(t):
     n = floats(t)
     if "farmer" in t:
-        return -lowest(lambda x: -x * (n[0] - 2 * x), 0, n[0] / 2)
+        across = 2 + (n[1] if "inside the field" in t else 0)
+        return -lowest(lambda x: -x * (n[0] - across * x), 0, n[0] / across)
     if "wire" in t:
         around, times = n
-        return lowest(lambda s: s * s + times * ((around - 4 * s) / (2 * (times + 1))) ** 2, 0, around / 4)
+        both = lambda s: s * s + times * ((around - 4 * s) / (2 * (times + 1))) ** 2
+        if "went into the square" in t:
+            # At the lowest point it's equally high a little to the left and a little to the right
+            return 4 * bisect(lambda s: both(s + 1) - both(s - 1), 0, around / 4)
+        return lowest(both, 0, around / 4)
     if "base of" in t:
         base, high = n[:2]
         return -lowest(lambda y: -y * base * (1 - y / high), 0, high)
@@ -926,6 +941,12 @@ def balls_and_cones(t):
         low, high = n
         # The ball is as high as the cut cone, and it has to touch the side
         tall = bisect(lambda h: far_from_line((0, h / 2), (low, 0), (high, h)) - h / 2, 1e-6, 10**4)
+        if "How high" in t:
+            return tall
+        if "outside" in t:
+            side = dist((low, 0), (high, tall))
+            # The slanted side in thin rings, from the bottom up
+            return low * low + high * high + total(lambda x: 2 * (low + (high - low) * x / side), 0, side)
         return total(lambda y: (low + (high - low) * y / tall) ** 2, 0, tall)
     tall, r = n
     if "inside it" in t:

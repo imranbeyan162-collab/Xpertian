@@ -76,7 +76,7 @@ def triangle_height(rng, step):
         if base * height % 2:
             return None
         return f"A triangle has an area of ${base * height // 2}$ cm² and a base of ${base}$ cm. How high is it above that base, in cm?", height
-    a, b, c = rng.choice(SMALL)
+    a, b, c = rng.choice(MEDIUM)
     if rng.random() < 0.5:
         a, b = b, a
     return f"The two shorter sides of a right triangle are ${a}$ cm and ${b}$ cm long, and the longest side is ${c}$ cm. How far is the corner with the right angle from the longest side, in cm?", F(a * b, c)
@@ -132,7 +132,7 @@ def circle_size(rng, step):
         r = rng.randint(3, 40)
         return f"A circle has a radius of ${r}$ cm. Its area is $k\\pi$ cm². What is $k$?", r * r
     if step == 1:
-        across = rng.randint(5, 60)
+        across = rng.randint(5, 62)
         if rng.random() < 0.5:
             return f"The edge of a circle is ${across}\\pi$ cm long. Its area is $k\\pi$ cm². What is $k$?", F(across * across, 4)
         r = rng.randint(3, 40)
@@ -313,11 +313,10 @@ def pie_slices(rng, step):
     a, b, c, share = rng.choice([(3, 4, 5, "216"), (4, 3, 5, "288"), (7, 24, 25, "100.8"), (24, 7, 25, "345.6")])
     size = rng.randint(1, 40 if c == 5 else 16)
     a, b, c = size * a, size * b, size * c
-    return (
-        f"A slice is cut out of round paper with a radius of ${c}$ cm. Its angle at the tip is {deg(share)}. You bend it until its straight edges meet, so it becomes a cone. "
-        "The volume of the cone is $k\\pi$ cm³. What is $k$?",
-        F(a * a * b, 3),
-    )
+    start = f"A slice is cut out of round paper with a radius of ${c}$ cm. Its angle at the tip is {deg(share)}. You bend it until its straight edges meet, so it becomes a cone."
+    if a * a * b > 9000 or rng.random() < 0.3:
+        return f"{start} How high is the cone, in cm?", b
+    return f"{start} The volume of the cone is $k\\pi$ cm³. What is $k$?", F(a * a * b, 3)
 
 
 @recipe("third_side", "Geometry", 3, 5, seconds=(90, 150, 180))
@@ -380,7 +379,10 @@ def round_solids(rng, step):
     if step == 1:
         a, b, c = rng.choice(SMALL)
         a, b = rng.choice([(a, b), (b, a)])
-        if rng.random() < 0.5:
+        kind = rng.randint(1, 3)
+        if kind == 1:
+            return f"A cone is ${b}$ cm high. From its tip straight down along its side to the edge it's ${c}$ cm. The area of its slanted outside, without the round bottom, is $k\\pi$ cm². What is $k$?", a * c
+        if kind == 2:
             return f"A cone is ${b}$ cm high. From its tip straight down along its side to the edge it's ${c}$ cm. The volume of the cone is $k\\pi$ cm³. What is $k$?", F(a * a * b, 3)
         return f"A cone has a radius of ${a}$ cm. From its tip straight down along its side to the edge it's ${c}$ cm. The volume of the cone is $k\\pi$ cm³. What is $k$?", F(a * a * b, 3)
     if step == 2:
@@ -460,6 +462,7 @@ def lines_in_a_circle(rng, step):
 def special_angles(rng, step):
     a, b = rng.randint(3, 60), rng.randint(3, 60)
     if step == 0:
+        a = rng.randint(3, 100)
         if rng.random() < 0.5:
             return f"All three sides of a triangle are ${a}$ cm long. Its area is $k\\sqrt{{3}}$ cm². What is $k$?", F(a * a, 4)
         return f"A right triangle has an angle of {deg(60)}, and its longest side is ${a}$ cm. Its area is $k\\sqrt{{3}}$ cm². What is $k$?", F(a * a, 8)
@@ -469,6 +472,7 @@ def special_angles(rng, step):
     if step == 2:
         if rng.random() < 0.5:
             return f"All six sides of a hexagon are ${a}$ cm long, and all its angles are equal. Its area is $k\\sqrt{{3}}$ cm². What is $k$?", F(3 * a * a, 2)
+        a = rng.randint(3, 130)
         return f"The six corners of a regular hexagon lie on a circle. The area of the circle is ${a}\\pi$ cm². The area of the hexagon is $k\\sqrt{{3}}$ cm². What is $k$?", F(3 * a, 2)
     if a == b:
         return None
@@ -476,20 +480,29 @@ def special_angles(rng, step):
     return f"Two sides of a triangle are ${a}$ cm and ${b}$ cm long, and the angle between them is {deg(angle)}. A square is drawn on the third side. What is the area of the square in cm²?", a * a + b * b + (a * b if angle == 120 else -a * b)
 
 
-@recipe("a_square_that_fits", "Geometry", 4, 7, seconds=(100, 150, 180, 240))
+@recipe("a_square_that_fits", "Geometry", 4, 7, seconds=(100, 150, 180, 220))
 @redraw
 def a_square_that_fits(rng, step):
-    r = rng.randint(3, 60)
+    r = rng.randint(3, 76)
     if step == 0:
         if rng.random() < 0.5:
             return f"The four corners of a square lie on a circle with a radius of ${r}$ cm. What is the area of the square in cm²?", 2 * r * r
         return f"The four corners of a square with sides of ${r}$ cm lie on a circle. The area of the circle is $k\\pi$ cm². What is $k$?", F(r * r, 2)
     if step == 1:
+        # The square is always 8 parts when the half circle is 5π parts
+        part = rng.randint(1, 120)
+        start = "A square stands inside a half circle. One side of the square lies on the straight edge, and the other two corners touch the curve."
         if rng.random() < 0.5:
-            return f"A square with sides of ${r}$ cm stands inside a half circle. One side of the square lies on the straight edge, and the other two corners touch the curve. The area of the half circle is $k\\pi$ cm². What is $k$?", F(5 * r * r, 8)
-        return f"A square stands inside a half circle with a radius of ${r}$ cm. One side of the square lies on the straight edge, and the other two corners touch the curve. What is the area of the square in cm²?", F(4 * r * r, 5)
+            return f"{start} The square has an area of ${8 * part}$ cm². The area of the half circle is $k\\pi$ cm². What is $k$?", 5 * part
+        return f"{start} The half circle has an area of ${5 * part}\\pi$ cm². What is the area of the square in cm²?", 8 * part
     if step == 2:
         a, b = rng.sample(range(2, 50), 2)
         return f"The two shorter sides of a right triangle are ${a}$ cm and ${b}$ cm long. A square inside it shares the corner with the right angle, and its opposite corner lies on the longest side. How long are the sides of the square, in cm?", F(a * b, a + b)
-    a, b, c = rng.choice(MEDIUM)
-    return f"A right triangle has sides of ${a}$, ${b}$ and ${c}$ cm. One side of a square lies on the longest side, and the other two corners of the square touch the two shorter sides. How long are the sides of the square, in cm?", F(a * b * c, c * c + a * b)
+    # The two small triangles next to the square have the same shape, so the square's side times itself is one piece times the other
+    m, n = rng.sample(range(1, 9), 2)
+    size = rng.randint(1, 8)
+    side, one, two = size * m * n, size * m * m, size * n * n
+    start = "One side of a square lies on the longest side of a right triangle, and the other two corners of the square touch the two shorter sides."
+    if rng.random() < 0.5:
+        return f"{start} On the longest side, a piece of ${one}$ cm is left on one end of the square and a piece of ${two}$ cm on the other end. How long are the sides of the square, in cm?", side
+    return f"{start} The sides of the square are ${side}$ cm long. On the longest side, a piece of ${one}$ cm is left on one end of the square. How long is the longest side of the triangle, in cm?", one + side + two

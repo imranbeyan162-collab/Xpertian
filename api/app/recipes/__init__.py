@@ -11,6 +11,9 @@ A recipe covers a few levels, from 1 (easiest) to 10. Write one like this:
 
 step is 0 at the recipe's lowest level and goes up by one per level. Maths goes between $ signs.
 
+Every question can be done with pen and paper, without a calculator. make() keeps drawing until the answer is nice (see
+is_nice), so choose numbers that work out most of the time, and keep the numbers in the question short as well.
+
 seconds is how long a question gets at each of its levels. Think of a good student who writes on paper: one step
 in your head is 50 to 60 seconds, two steps or a multiplication on paper 70 to 110, several steps 2 to 3 minutes,
 and the hardest ones up to 5."""

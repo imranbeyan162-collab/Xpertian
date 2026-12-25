@@ -10,7 +10,7 @@ from app.recipes.base import RIGHT_TRIANGLES, coprime_pair, frac, listed, poly, 
 @recipe("percent_of", "Numbers", 1, 2, seconds=(70, 85))
 def percent_of(rng, step):
     percent = 5 * rng.randint(1, 19) if step == 0 else rng.randint(2, 99)
-    whole = 10 * rng.randint(2, 200) if step == 0 else 50 * rng.randint(2, 80)
+    whole = 20 * rng.randint(2, 30) if step == 0 else 50 * rng.randint(2, 12)
     return rf"What is ${percent}\%$ of ${whole}$?", Fraction(percent * whole, 100)
 
 
@@ -39,7 +39,12 @@ def order_of_operations(rng, step):
 
 @recipe("fraction_sum", "Numbers", 1, 3, seconds=(70, 110, 130))
 def fraction_sum(rng, step):
-    first, second, third = (proper_fraction(rng, 12 + 2 * step) for _ in range(3))
+    # Bottoms that go into the same small number, so nobody has to work with 154ths
+    shared = rng.choice((8, 10, 12, 15, 18, 20, 24, 30))
+    bottoms = [n for n in range(2, shared + 1) if shared % n == 0]
+    first, second, third = (Fraction(rng.randint(1, bottom - 1), bottom) for bottom in rng.choices(bottoms, k=3))
+    if step == 2:
+        first, second = proper_fraction(rng, 6), proper_fraction(rng, 6)
     one, two, three = (frac(f.numerator, f.denominator) for f in (first, second, third))
     if step == 0:
         return f"What is ${one} + {two}$?", first + second
@@ -69,8 +74,8 @@ def triangle_angles(rng, step):
 
 @recipe("rectangle", "Geometry", 1, 2, seconds=(110, 130))
 def rectangle(rng, step):
-    width = rng.randint(3, 60)
-    longer = rng.randint(1, 40)
+    width = rng.randint(3, 25)
+    longer = rng.randint(1, 20)
     length = width + longer
     around = 2 * (width + length)
     if step == 0:
@@ -115,6 +120,10 @@ def sequence_term(rng, step):
     )
 
 
+# Two speeds, there and back, with a whole number for the average
+ROUND_TRIPS = [(a, b) for a in range(10, 121) for b in range(10, 121) if a != b and 2 * a * b % (a + b) == 0]
+
+
 @recipe("speed", "Numbers", 1, 3, seconds=(75, 80, 170))
 def speed(rng, step):
     if step == 0:
@@ -132,7 +141,7 @@ def speed(rng, step):
             f"A cyclist rides ${distance}$ km in ${minutes}$ minutes at a steady speed. What is the speed in km per hour?",
             60 * distance // minutes,
         )
-    there, back = rng.sample(range(10, 121), 2)
+    there, back = rng.choice(ROUND_TRIPS)
     return (
         f"Mia drives to a town at ${there}$ km per hour and comes back the same way at ${back}$ km per hour. "
         "What is her average speed for the whole trip, in km per hour?",
@@ -172,7 +181,9 @@ def average(rng, step):
 
 @recipe("percent_change", "Numbers", 2, 4, seconds=(80, 110, 100))
 def percent_change(rng, step):
-    price, up, down = 20 * rng.randint(5, 100), rng.randint(2, 60), rng.randint(2, 60)
+    price, up, down = 20 * rng.randint(2, 45), 5 * rng.randint(1, 16), 5 * rng.randint(1, 12)
+    if step == 1:
+        price = 100 * rng.randint(1, 20)
     if step == 0:
         return rf"A price of ${price}$ goes up by ${up}\%$. What is the new price?", Fraction(price * (100 + up), 100)
     if step == 1:
@@ -224,7 +235,7 @@ def similar_shapes(rng, step):
 @recipe("quadratic", "Algebra", 3, 4, seconds=(120, 140))
 def quadratic(rng, step):
     if step == 0:
-        r, s = rng.sample(range(-20, 31), 2)
+        r, s = rng.sample(range(-12, 17), 2)
         return f"What is the larger solution of ${poly([1, -r - s, r * s])} = 0$?", max(r, s)
     while True:
         a, top, s = rng.randint(2, 7), rng.randint(-15, 20), rng.randint(-10, 12)
@@ -235,32 +246,42 @@ def quadratic(rng, step):
 
 @recipe("work_together", "Numbers", 3, 5, seconds=(120, 150, 240))
 def work_together(rng, step):
-    a, b, c = rng.sample(range(2, 61), 3)
+    while True:
+        a, b, c = rng.sample(range(2, 61), 3)
+        time = {
+            0: Fraction(a * b, a + b),
+            1: Fraction(a * b, abs(a - b)),
+            2: Fraction(a * b * c, max(b * c + a * c - a * b, 1)),
+        }[step]
+        # Nobody waits 300 hours for a pool, and nobody says 96/7 hours
+        if time <= 72 and time.denominator in (1, 2, 4, 5) and (step < 2 or b * c + a * c > a * b):
+            break
     if step == 0:
         return (
             f"One tap fills a pool in ${a}$ hours and another fills it in ${b}$ hours. "
             "How many hours do they take with both open?",
-            Fraction(a * b, a + b),
+            time,
         )
     if step == 1:
         both, alone = sorted((a, b))
         return (
             f"Two taps together fill a pool in ${both}$ hours. The first tap alone takes ${alone}$ hours. "
             "How many hours does the second tap take alone?",
-            Fraction(both * alone, alone - both),
+            time,
         )
-    while Fraction(1, a) + Fraction(1, b) <= Fraction(1, c):
-        c += 1
     return (
         f"One tap fills a pool in ${a}$ hours and another in ${b}$ hours, while a drain empties a full pool in ${c}$ hours. "
         "All three are open and the pool starts empty. How many hours until it is full?",
-        1 / (Fraction(1, a) + Fraction(1, b) - Fraction(1, c)),
+        time,
     )
+
+
+NEAT_TRIANGLES = [sides for sides in RIGHT_TRIANGLES if sides[2] <= 125]
 
 
 @recipe("right_triangle", "Geometry", 3, 4, seconds=(150, 200))
 def right_triangle(rng, step):
-    short, tall, longest = rng.choice(RIGHT_TRIANGLES)
+    short, tall, longest = rng.choice(NEAT_TRIANGLES)
     if rng.random() < 0.5:
         short, tall = tall, short
     if step == 0:
@@ -312,20 +333,21 @@ def functions(rng, step):
     if step == 0:
         x = rng.randint(-6, 9)
         return f"$f(x) = {poly([a, b])}$ and $g(x) = {poly([1, 0, c])}$. What is $f(g({x}))$?", a * (x * x + c) + b
-    end = rng.randint(-60, 200)
-    return f"$f(x) = {poly([a, b])}$. For which $x$ is $f(f(x)) = {end}$?", Fraction(Fraction(end - b, a) - b, a)
+    x = rng.randint(-9, 12)
+    return f"$f(x) = {poly([a, b])}$. For which $x$ is $f(f(x)) = {a * (a * x + b) + b}$?", x
 
 
 @recipe("long_sum", "Algebra", 3, 5, seconds=(130, 120, 130))
 def long_sum(rng, step):
     k = rng.randint(2, 15)
     if step == 0:
-        k, n = rng.randint(2, 25), rng.randint(10, 99)
+        k, n = rng.randint(2, 15), rng.randint(10, 50)
         return rf"What is ${k} + {2 * k} + {3 * k} + \dots + {n * k}$?", k * n * (n + 1) // 2
     if step == 1:
-        start, end = rng.randint(5, 80), rng.randint(90, 250)
+        start = rng.randint(5, 80)
+        end = start + rng.randint(15, 50)
         return f"What is the sum of all whole numbers from ${start}$ to ${end}$?", (start + end) * (end - start + 1) // 2
-    n = rng.randint(40, 300)
+    n = rng.randint(30, 90)
     many = n // k
     return (
         f"What is the sum of all whole numbers from $1$ to ${n}$ that are not multiples of ${k}$?",

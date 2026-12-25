@@ -368,6 +368,8 @@ def unfair_coin(t):
             win += still * p
             still *= (1 - p) * (1 - q)
         return win
+    if "tail" in t:
+        chances = [1 - chances[0]]
     flips, heads = ints(t)[-2:]
     total = F(0)
     for run in product((0, 1), repeat=flips):

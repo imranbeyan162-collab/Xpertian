@@ -64,11 +64,9 @@ def height_in_a_right_triangle(rng, step):
         if rest <= 0 or 4 % rest.denominator:
             return None
         return f"{start} $AC$ is ${leg}$ cm and $AD$ is ${near}$ cm. How long is $DB$, in cm?", rest
-    a, b, c = rng.choice(SMALL)
+    a, b, c = rng.choice(MEDIUM)
     a, b = rng.choice([(a, b), (b, a)])
     longest = F(c * c, a)
-    if longest.denominator > 60 or longest > 1000:
-        return None
     return f"{start} $AC$ is ${c}$ cm and $CD$ is ${b}$ cm. How long is $AB$, in cm?", longest
 
 
@@ -105,6 +103,9 @@ def circle_in_a_triangle(rng, step):
             return None
         return f"A right triangle has sides of ${a}$, ${b}$ and ${c}$ cm. What is the radius of the largest circle that fits inside it, in cm?", (a + b - c) // 2
     a, b, c, area = whole_triangle(rng)
+    if step == 3 and rng.random() < 0.5:
+        a, b, c = rng.choice(MEDIUM)
+        area = a * b // 2
     inside, outside = F(2 * area, a + b + c), F(a * b * c, 4 * area)
     sides = f"A triangle has sides of ${a}$, ${b}$ and ${c}$ cm."
     if step == 1:
@@ -112,8 +113,6 @@ def circle_in_a_triangle(rng, step):
     if step == 2:
         return f"{sides} A circle goes through its three corners. What is the radius of that circle, in cm?", outside
     between = outside * (outside - 2 * inside)
-    if between.denominator > 100:
-        return None
     return f"{sides} One circle goes through its three corners, and another one inside it touches all three sides. The centres of the two circles are $d$ cm apart. What is $d^2$?", between
 
 
@@ -190,6 +189,9 @@ def pyramids(rng, step):
     a, b = rng.choice([(a, b), (b, a)])
     if step == 1:
         if rng.random() < 0.5:
+            a, b = rng.randint(2, 25), rng.randint(3, 40)
+            return f"A pyramid stands on a square with sides of ${2 * a}$ cm. Its tip is ${b}$ cm above the middle of the square. The four edges that go up to the tip are $e$ cm long. What is $e^2$?", 2 * a * a + b * b
+        if rng.random() < 0.5:
             return f"A pyramid stands on a square with sides of ${2 * a}$ cm. From its tip down to the middle of a side of the square it's ${c}$ cm, and the tip is right above the middle of the square. What is its volume in cm³?", F(4 * a * a * b, 3)
         return f"A pyramid stands on a square with sides of ${2 * a}$ cm. Its tip is ${b}$ cm above the middle of the square. What is the area of all its sides together, with the square, in cm²?", 4 * a * a + 4 * a * c
     if step == 2:
@@ -199,7 +201,10 @@ def pyramids(rng, step):
         return f"The top of a square pyramid is cut off, parallel to the ground. What's left is ${h}$ cm high. It stands on a square with sides of ${low}$ cm and has a square with sides of ${high}$ cm on top. What is its volume in cm³?", F(h * (low * low + low * high + high * high), 3)
     # Half of the line from corner to corner of the ground, the height, and the slanted edge make a right triangle
     p, q, b, c = rng.choice(TENTS)
-    return f"A pyramid stands on a rectangle of ${2 * p}$ cm by ${2 * q}$ cm. The four edges that go up to its tip are all ${c}$ cm long. What is its volume in cm³?", F(4 * p * q * b, 3)
+    start = f"A pyramid stands on a rectangle of ${2 * p}$ cm by ${2 * q}$ cm. The four edges that go up to its tip are all ${c}$ cm long."
+    if 4 * p * q * b > 30_000:
+        return f"{start} How high is it, in cm?", b
+    return f"{start} What is its volume in cm³?", F(4 * p * q * b, 3)
 
 
 # Lines whose distance to any whole-number point is a fraction, like 3x + 4y = 7
@@ -217,21 +222,24 @@ def points_and_lines(rng, step):
     a, b, c = rng.choice(TILTED)
     b *= rng.choice([-1, 1])
     x, y, end = rng.randint(-15, 15), rng.randint(-15, 15), rng.randint(-60, 60)
+    if step in (0, 2):
+        # Choose how far the point is from the line first, so the answer is a short number
+        away = rng.randint(1, 15) if step == 0 else F(c if c > 10 else rng.randint(1, 12))
+        end = a * x + b * y + rng.choice([-1, 1]) * int(away) * c
+        if abs(end) > 400:
+            return None
     off = a * x + b * y - end
     if off == 0:
         return None
     if step == 0:
         return f"How far is the point {point(x, y)} from the line {_line(a, b, end)}?", F(abs(off), c)
     if step == 1:
-        times, other = rng.randint(2, 4), rng.randint(-60, 60)
-        if end * times == other:
-            return None
+        times = rng.randint(2, 4)
+        other = end * times + rng.choice([-1, 1]) * rng.randint(1, 30) * c
         return f"How far apart are the parallel lines {_line(a, b, end)} and {_line(times * a, times * b, other)}?", F(abs(end * times - other), times * c)
     if step == 2:
         first = rng.random() < 0.5
         moved = F(x) - F(2 * a * off, c * c) if first else F(y) - F(2 * b * off, c * c)
-        if moved.denominator > 25:
-            return None
         return f"The point {point(x, y)} is reflected in the line {_line(a, b, end)}. What is the {'first' if first else 'second'} coordinate of its mirror image?", moved
     away = F(abs(off), c)
     if away.denominator > 1:
@@ -381,7 +389,7 @@ CUT_CORNERS = [
     for a in range(1, 61)
     for b in range(a, 61)
     for c in range(b, 61)
-    if (face := root((a * b) ** 2 + (b * c) ** 2 + (a * c) ** 2)) and (away := F(a * b * c) / face).denominator <= 200
+    if (face := root((a * b) ** 2 + (b * c) ** 2 + (a * c) ** 2)) and (away := F(a * b * c) / face).denominator <= 12
 ]
 
 
@@ -445,6 +453,17 @@ def corners_on_a_grid(rng, step):
     return f"A triangle has its corners at $(0, 0)$, {point(a, b)} and $(k, {c})$. Its area is ${size}$. There are two possible values of $k$. What is the larger one?", max(one, two)
 
 
+# Two circles on a table and the small one that fits between them, all with whole-number radii
+THREE_ON_A_TABLE = [
+    (size * m * m, size * n * n, size * m * m * n * n // (m + n) ** 2)
+    for m in range(1, 9)
+    for n in range(1, 9)
+    if m != n and gcd(m, n) == 1
+    for size in range(1, 500 // max(m, n) ** 2 + 1)
+    if size * m * m * n * n % (m + n) ** 2 == 0
+]
+
+
 @recipe("circles_that_touch", "Geometry", 7, 10, seconds=(170, 140, 200, 270))
 @redraw
 def circles_that_touch(rng, step):
@@ -460,12 +479,16 @@ def circles_that_touch(rng, step):
     if step == 1:
         return f"Two circles with radii of ${one}$ cm and ${two}$ cm stand on a flat table and touch each other. How far apart are the two points where they touch the table, in cm?", 2 * size * m * n
     if step == 2:
-        small = F(size * m * m * n * n, (m + n) ** 2)
+        one, two, small = rng.choice(THREE_ON_A_TABLE)
+        if rng.random() < 0.5:
+            return f"Two circles stand on a flat table and touch each other. One of them has a radius of ${one}$ cm. A small circle in the gap between them touches both circles and the table, and has a radius of ${small}$ cm. What is the radius of the other large circle in cm?", two
         return f"Two circles with radii of ${one}$ cm and ${two}$ cm stand on a flat table and touch each other. A small circle in the gap between them touches both circles and the table. What is its radius in cm?", small
-    a, b = rng.sample(range(1, 40), 2)
-    answer = F(a * b * (a + b), a * a + a * b + b * b)
-    if answer.denominator > 2000:
+    m, n = rng.choice([(1, 1), (1, 2), (2, 1), (1, 3), (3, 1), (2, 3), (3, 2), (1, 4), (4, 1)])
+    size = rng.randint(1, 60)
+    a, b = size * m, size * n
+    if a + b > 200:
         return None
+    answer = F(a * b * (a + b), a * a + a * b + b * b)
     return f"Two circles with radii of ${a}$ cm and ${b}$ cm touch each other. Both lie inside a circle with a radius of ${a + b}$ cm and touch it too. One more circle fits between them: it touches the two circles from the outside and the large one from the inside. What is its radius in cm?", answer
 
 
@@ -498,6 +521,23 @@ def the_shortest_way(rng, step):
     )
 
 
+def _middle_triangles() -> list[tuple]:
+    """Three lines from the corners cut the sides in m : n, p : q and r : s, going round, and make a small triangle in
+    the middle. These are the ones where its part of the whole area is a short fraction."""
+    cuts = [(m, n) for m in range(1, 6) for n in range(1, 6) if gcd(m, n) == 1]
+    found = []
+    for m, n in cuts:
+        for p, q in cuts:
+            for r, s in cuts:
+                part = F((m * p * r - n * q * s) ** 2, (m * p + m * q + n * q) * (p * r + p * s + q * s) * (r * m + r * n + s * n))
+                if part and part.denominator <= 100:
+                    found.append((m, n, p, q, r, s, part))
+    return found
+
+
+MIDDLE_TRIANGLES = _middle_triangles()
+
+
 @recipe("lines_from_the_corners", "Geometry", 7, 10, seconds=(170, 200, 220, 300))
 @redraw
 def lines_from_the_corners(rng, step):
@@ -514,13 +554,7 @@ def lines_from_the_corners(rng, step):
         if whole > 2000:
             return None
         return f"{start} The lines $AD$ and $BE$ cross at $P$. The area of triangle $ABC$ is ${whole}$ cm². What is the area of triangle $ABP$ in cm²?", part * whole
-    r, s = coprime_pair(rng, 1, 5)
-    (m, n), (p, q) = coprime_pair(rng, 1, 5), coprime_pair(rng, 1, 5)
-    # Going round the triangle: BD/DC, CE/EA and AF/FB
-    x, y, z = F(m, n), F(p, q), F(r, s)
-    part = (x * y * z - 1) ** 2 / ((x * y + x + 1) * (y * z + y + 1) * (z * x + z + 1))
-    if part == 0 or part.denominator > 9999:
-        return None
+    m, n, p, q, r, s, part = rng.choice(MIDDLE_TRIANGLES)
     return (
         f"In triangle $ABC$, point $D$ lies on $BC$ with $BD : DC = {m} : {n}$, point $E$ on $CA$ with $CE : EA = {p} : {q}$, and point $F$ on $AB$ with $AF : FB = {r} : {s}$. "
         "The lines $AD$, $BE$ and $CF$ make a small triangle in the middle. What part of the area of $ABC$ is its area? Give a fraction.",
@@ -533,20 +567,26 @@ def lines_from_the_corners(rng, step):
 def the_largest_area(rng, step):
     a, b = rng.randint(3, 60), rng.randint(3, 60)
     if step == 0:
-        a = rng.randint(10, 400)
-        return f"A farmer has ${a}$ m of fence for a field in the shape of a rectangle. One side of the field lies along a straight river and needs no fence. What is the largest area the field can have, in m²?", F(a * a, 8)
+        a, inside = 2 * rng.randint(5, 120), rng.choice((0, 2, 3, 4))
+        more = f" The farmer also needs some of it for ${inside}$ fences inside the field, each straight from the river to the opposite side." if inside else ""
+        return f"A farmer has ${a}$ m of fence for a field in the shape of a rectangle. One side of the field lies along a straight river and needs no fence.{more} What is the largest area the field can have, in m²?", F(a * a, 4 * (2 + inside))
     if step == 1:
         return f"A triangle has a base of ${a}$ cm and is ${b}$ cm high above it. The angles at the base are smaller than {deg(90)}. A rectangle inside it has one side on the base. What is the largest area the rectangle can have, in cm²?", F(a * b, 4)
     if step == 2:
         x, y = rng.randint(2, 30), rng.randint(2, 30)
         return f"A straight line through the point {point(x, y)} makes a triangle with the two axes, in the part where $x$ and $y$ are positive. What is the smallest area that triangle can have?", 2 * x * y
     # Two pieces of wire bent so the total area is smallest
-    around, times = rng.randint(10, 200), rng.randint(2, 6)
     # A square with side s and a rectangle, t times as long as wide, share the wire: 4s + 2(t + 1)w = around
-    area = F(times * around * around, 4 * (times + 1) ** 2 + 16 * times)
-    if area.denominator > 100:
+    times = rng.randint(2, 6)
+    whole = (times + 1) ** 2 + 4 * times
+    # Only these lengths can be shared in whole centimetres
+    around = whole // gcd(4 * times, whole) * rng.randint(1, 35)
+    if around > 500:
         return None
-    return f"You cut a wire of ${around}$ cm into two pieces. You bend one piece into a square, and the other into a rectangle that is ${times}$ times as long as it is wide. What is the smallest area the two shapes can have together, in cm²?", area
+    start = f"You cut a wire of ${around}$ cm into two pieces. You bend one piece into a square, and the other into a rectangle that is ${times}$ times as long as it is wide."
+    if rng.random() < 0.5:
+        return f"{start} Together, the two shapes have the smallest area they can have. How many cm of the wire went into the square?", F(4 * times * around, whole)
+    return f"{start} What is the smallest area the two shapes can have together, in cm²?", F(times * around * around, 4 * whole)
 
 
 # ---------- Levels 8 to 10 ----------
@@ -610,7 +650,7 @@ def medians_and_heights(rng, step):
     a, b, c, area = whole_triangle(rng) if rng.random() < 0.7 else (*(t := rng.choice(SMALL)), t[0] * t[1] // 2)
     size = rng.randint(1, 6)
     heights = [F(2 * area * size, side) for side in (a, b, c)]
-    if any(height.denominator > 13 for height in heights):
+    if any(height.denominator > 5 or height > 200 for height in heights):
         return None
     listed = [f"${height.numerator}$" if height.denominator == 1 else f"${frac(height.numerator, height.denominator)}$" for height in heights]
     return f"The three heights of a triangle are {listed[0]}, {listed[1]} and {listed[2]} cm. What is the area of the triangle in cm²?", area * size * size
@@ -621,25 +661,19 @@ def medians_and_heights(rng, step):
 def folded_paper(rng, step):
     a, b, c = rng.choice(MEDIUM)
     if step == 0:
-        a, b = sorted(rng.sample(range(3, 60), 2))
+        a, b = sorted(rng.sample(range(3, 91), 2))
         area = F(a * a + b * b, 2 * b) * a / 2
-        if area.denominator > 20:
-            return None
         return f"A sheet of paper is ${b}$ cm long and ${a}$ cm wide. You fold it along the line from one corner to the opposite corner. What is the area of the part where the paper lies double, in cm²?", area
     if step == 1:
         if rng.random() < 0.5:
             a, b = sorted(rng.sample(range(3, 60), 2))
             return f"A sheet of paper is ${b}$ cm long and ${a}$ cm wide. You fold it so that one corner lies exactly on the opposite corner. How far are the ends of the fold from the nearest corner, in cm?", F(b * b - a * a, 2 * b)
         crease = F(a * c, b)
-        if crease.denominator > 40:
-            return None
         return f"A sheet of paper is ${b}$ cm long and ${a}$ cm wide. You fold it so that one corner lies exactly on the opposite corner. How long is the fold, in cm?", crease
     # The corner D is folded onto the side BC. AE = AD, so triangle ABE has a right angle at B.
     a, b = rng.choice([(a, b), (b, a)])
     rest = c - a
     part = F(b * b + rest * rest, 2 * b)
-    if part.denominator > 60:
-        return None
     return f"A rectangular sheet of paper $ABCD$ has $AB = {b}$ cm and $BC = {c}$ cm. You fold it along a line through $A$, so that corner $D$ lands on the side $BC$. The fold meets the side $CD$ at $F$. How long is $DF$, in cm?", part
 
 
@@ -653,18 +687,20 @@ def balls_and_cones(rng, step):
     if step == 1:
         r, h = rng.randint(2, 40), rng.randint(2, 60)
         radius = F(r * r + h * h, 2 * h)
-        if radius.denominator > 60:
-            return None
         return f"A cone is ${h}$ cm high, and its round bottom has a radius of ${r}$ cm. It fits exactly inside a ball: its tip and the whole edge of its bottom touch the ball. What is the radius of the ball, in cm?", radius
-    m, n = coprime_pair(rng, 1, 7)
-    size = rng.randint(1, 6)
-    low, high = size * max(m, n) ** 2, size * min(m, n) ** 2
-    tall = 2 * size * m * n
-    return (
+    # The side from top to bottom is exactly as long as the two radii together
+    high, low = sorted(rng.sample(range(2, 61), 2))
+    tall = root(4 * low * high)
+    start = (
         f"The top of a cone is cut off, parallel to the bottom. The round bottom has a radius of ${low}$ cm and the round top a radius of ${high}$ cm. "
-        "A ball fits inside exactly: it touches the bottom, the top and the side all around. The volume of the cut cone is $k\\pi$ cm³. What is $k$?",
-        F(tall * (low * low + low * high + high * high), 3),
+        "A ball fits inside exactly: it touches the bottom, the top and the side all around."
     )
+    if tall is not None and tall.denominator == 1 and rng.random() < 0.7:
+        volume = F(tall * (low * low + low * high + high * high), 3)
+        if volume <= 10_000:
+            return f"{start} The volume of the cut cone is $k\\pi$ cm³. What is $k$?", volume
+        return f"{start} How high is the cut cone, in cm?", tall
+    return f"{start} The area of the outside of the cut cone, with the bottom and the top, is $k\\pi$ cm². What is $k$?", low * low + high * high + (low + high) ** 2
 
 
 @recipe("distances_to_a_point", "Geometry", 8, 10, seconds=(130, 220, 300))

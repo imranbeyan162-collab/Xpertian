@@ -29,6 +29,8 @@ from app.database import SessionLocal
 from app.formula import FormulaError, work_out
 from app.models import BankItem, BankRun
 from app.numbers import read_number, write_number
+from app.recipes import TOP_LEVEL
+from app.recipes.base import is_nice
 
 logger = logging.getLogger("app.fill_bank")
 
@@ -109,6 +111,8 @@ def problem_with(raw: dict, known: list[str]) -> str:
     answer = read_number(str(raw.get("answer", "")))
     if answer is None or len(write_number(answer)) > 16:
         return "the answer isn't a short number"
+    if not is_nice(answer, TOP_LEVEL):
+        return "the answer isn't a nice number"
     if any(alike(question, other) for other in known):
         return "too much like one we have"
     if not tries_cases(formula):

@@ -16,7 +16,9 @@ def pairs_on_a_line(rng, step):
             f"How many pairs $(x, y)$ of positive whole numbers satisfy ${a}x + {b}y = {top}$?",
             sum(top - a * x > 0 and (top - a * x) % b == 0 for x in range(1, top // a + 1)),
         )
-    c, top = rng.randint(2, 15), rng.randint(60, 200)
+    # Few enough cases to try them one by one
+    c = rng.randint(2, 15)
+    top = rng.randint(4, 12) * max(a, b, c) + rng.randint(0, 9)
     return (
         f"How many triples $(x, y, z)$ of positive whole numbers satisfy ${a}x + {b}y + {c}z = {top}$?",
         sum(
@@ -82,7 +84,7 @@ def ways_to_pay(rng, step):
         for coin in coins:
             for amount in range(coin, left + 1):
                 ways[amount] += ways[amount - coin]
-        if ways[left] >= 2:
+        if 2 <= ways[left] <= 40:
             break
     extra = ", using each kind at least once" if step == 2 else ""
     return (
@@ -93,7 +95,7 @@ def ways_to_pay(rng, step):
 
 @recipe("two_unit_fractions", "Numbers", 8, 9, seconds=(180, 210))
 def two_unit_fractions(rng, step):
-    number = rich_number(rng, 6, 600 * (step + 1), 4)
+    number = rich_number(rng, 6, 500 + 499 * step, 4)
     everything = count_divisors(number * number)
     equation = rf"\frac{{1}}{{x}} + \frac{{1}}{{y}} = \frac{{1}}{{{number}}}"
     if step == 0:
@@ -274,14 +276,14 @@ def exactly_this_many_divisors(rng, step):
         top = rng.randint(60, 400) if step == 0 else rng.randint(400, 2000)
         number = rng.randint(3, 10) if step == 0 else rng.randint(3, 16)
         ways = DIVISOR_TABLE[1 : top + 1].count(number)
-        if ways >= 2:
+        if 2 <= ways <= 25:
             return f"How many whole numbers from $1$ to ${top}$ have exactly ${number}$ positive divisors?", ways
 
 
 @recipe("subsets_by_sum", "Counting", 9, 10, seconds=(210, 300))
 def subsets_by_sum(rng, step):
-    size = rng.randint(6, 14) if step == 0 else rng.randint(12, 30)
-    m = rng.randint(3, 13)
+    size = rng.randint(6, 14) if step == 0 else rng.randint(10, 17)
+    m = rng.randint(3, 5 + 2 * step)
     left = rng.randint(0, m - 1)
     ways = [1] + [0] * (m - 1)
     for number in range(1, size + 1):
@@ -293,7 +295,7 @@ def subsets_by_sum(rng, step):
 
 @recipe("pairs_of_squares", "Numbers", 9, 10, seconds=(220, 270))
 def pairs_of_squares(rng, step):
-    m, top = rng.randint(3, 13), rng.randint(20, 100) if step == 0 else rng.randint(100, 600)
+    m, top = rng.randint(3, 13), rng.randint(20, 100) if step == 0 else rng.randint(100, 250)
     plus = rng.choice((1, 1, 2, 3))
     many = [0] * m
     for n in range(1, top + 1):
@@ -311,7 +313,7 @@ def pairs_of_squares(rng, step):
 
 @recipe("pairs_by_common_factor", "Numbers", 9, 10, seconds=(240, 280))
 def pairs_by_common_factor(rng, step):
-    shared, most = rng.randint(1, 12), rng.randint(15, 40) if step == 0 else rng.randint(40, 90)
+    shared, most = rng.randint(2, 30), rng.randint(7, 14) if step == 0 else rng.randint(14, 24)
     top = shared * most + rng.randint(0, shared - 1)
     return (
         rf"How many ordered pairs $(a, b)$ of whole numbers with $1 \le a, b \le {top}$ have greatest common factor exactly ${shared}$?",
@@ -321,9 +323,16 @@ def pairs_by_common_factor(rng, step):
 
 @recipe("multiples_without_a_digit", "Counting", 9, 10, seconds=(220, 300))
 def multiples_without_a_digit(rng, step):
-    top = 10 ** (3 + step) - 1
-    top = rng.randint(top // 4, top)
-    m, digit = rng.randint(3, 40), str(rng.randint(0, 9))
+    digit = str(rng.randint(0, 9))
+    if step == 0:
+        # Short enough to write them all down
+        m = rng.randint(11, 60)
+        top = m * rng.randint(12, 30) + rng.randint(0, m - 1)
+    else:
+        # Too many to write down, but the last two digits decide it
+        m, top = rng.choice((2, 4, 5, 20, 25, 50)), rng.randint(2500, 9999)
+        if digit == "0" and m in (20, 50):
+            digit = "1"
     return (
         f"How many multiples of ${m}$ from $1$ to ${top}$ do not contain the digit ${digit}$?",
         sum(digit not in str(n) for n in range(m, top + 1, m)),
@@ -341,7 +350,7 @@ def triples_with_a_multiple(rng, step):
 
 @recipe("sum_of_common_factors", "Numbers", 9, 10, seconds=(240, 270))
 def sum_of_common_factors(rng, step):
-    number = rich_number(rng, 24, 900 + 2100 * step, 6)
+    number = rich_number(rng, 24, 900 + 600 * step, 6)
     return (
         rf"For each whole number $k$ from $1$ to ${number}$, write down the greatest common factor of $k$ and ${number}$. What do these numbers add up to?",
         sum(d * totient(number // d) for d in range(1, number + 1) if number % d == 0),

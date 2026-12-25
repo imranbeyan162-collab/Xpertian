@@ -108,7 +108,7 @@ def recurrence(rng, step):
 def geometric_sum(rng, step):
     first = rng.randint(1, 30)
     if step == 0:
-        ratio, terms = rng.randint(2, 5), rng.randint(6, 9)
+        ratio, terms = rng.randint(2, 5), rng.randint(5, 9)
         shown = " + ".join(str(first * ratio**n) for n in range(3))
         return (
             rf"Each number is ${ratio}$ times the one before: ${shown} + \dots + {first * ratio ** (terms - 1)}$. What is the sum?",
@@ -220,6 +220,9 @@ def mixture(rng, step):
     x, y = rng.randint(2, 40), rng.randint(2, 40)
     p, q = rng.sample(range(5, 90, 5), 2)
     if step == 0:
+        # A percentage with a third in it looks strange
+        while Fraction(x * p + y * q, x + y).denominator not in (1, 2):
+            x, y = rng.randint(2, 40), rng.randint(2, 40)
         return (
             rf"You mix ${x}$ litres of a drink that is ${p}\%$ juice with ${y}$ litres of one that is ${q}\%$ juice. "
             "What percent of the mix is juice?",
@@ -277,7 +280,8 @@ def numbers_with_a_digit(rng, step):
 
 @recipe("sum_that_collapses", "Algebra", 6, 7, seconds=(130, 170))
 def sum_that_collapses(rng, step):
-    start, gap, terms = rng.randint(1, 12), 1 if step == 0 else rng.randint(2, 7), rng.randint(8, 60)
+    # Starting at a small number keeps the answer short
+    start, gap, terms = rng.choice((1, 1, 1, 2, 2, 3, 4, 5, 6)), 1 if step == 0 else rng.randint(2, 7), rng.randint(5, 98)
     points = [start + gap * n for n in range(terms + 1)]
     piece = lambda n: rf"\frac{{1}}{{{points[n]} \cdot {points[n + 1]}}}"  # noqa: E731
     return (
@@ -308,7 +312,7 @@ def inside_a_factorial(rng, step):
 
 @recipe("no_shared_factor", "Numbers", 6, 8, seconds=(140, 170, 190))
 def no_shared_factor(rng, step):
-    number = rich_number(rng, 40, 800, 6)
+    number = rich_number(rng, 40, 800, 6) if step < 2 else rich_number(rng, 20, 300, 4)
     if step == 0:
         return f"How many whole numbers from $1$ to ${number}$ have no common factor with ${number}$ except $1$?", totient(number)
     if step == 1:
@@ -362,9 +366,12 @@ def unfair_coin(rng, step):
         )
     flips = rng.randint(3, 7)
     heads = rng.randint(1, flips - 1)
+    word = rng.choice(("head", "tail"))
+    if word == "tail":
+        p = 1 - p
     chance = lambda k: comb(flips, k) * p**k * (1 - p) ** (flips - k)  # noqa: E731
     start = f"A coin lands heads with chance ${shown}$. You flip it ${flips}$ times. What is the chance of getting "
-    word = "head" if heads == 1 else "heads"
+    word += "" if heads == 1 else "s"
     if step == 0:
         return f"{start}exactly ${heads}$ {word}?", chance(heads)
     return f"{start}at least ${heads}$ {word}?", sum(chance(k) for k in range(heads, flips + 1))
