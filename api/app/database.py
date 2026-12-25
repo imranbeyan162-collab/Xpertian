@@ -16,7 +16,10 @@ if DATABASE_URL.startswith("postgresql://"):
     DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
 
 # The engine is the phone line between our API and the database
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_recycle=300)
+# When a line is dead, notice it quickly and take another one, instead of letting a player wait for minutes:
+# 5 seconds to connect, and 10 seconds for the database to confirm what we sent.
+QUICK_TO_NOTICE = {"connect_timeout": 5, "keepalives_idle": 30, "tcp_user_timeout": 10_000}
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_recycle=300, connect_args=QUICK_TO_NOTICE)
 SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
 

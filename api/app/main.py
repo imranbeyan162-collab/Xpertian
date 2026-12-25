@@ -64,11 +64,14 @@ with SessionLocal() as session:
 # Does nothing unless BANK_DAILY_REQUESTS is set in api/.env
 start_in_background()
 
-app = FastAPI(title="Xpertia API")
-
 # When the website has another address than the API, like on your own computer, the browser only lets it in
 # if we name it here. Online they share one address, so WEB_ORIGIN is empty there.
 WEB_ORIGIN = os.getenv("WEB_ORIGIN", "http://localhost:3000").rstrip("/")
+# /docs lists everything the API can do. It's handy on your own computer, and nobody needs it online.
+HIDDEN = {} if WEB_ORIGIN else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+app = FastAPI(title="Xpertia API", **HIDDEN)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[WEB_ORIGIN] if WEB_ORIGIN else [],

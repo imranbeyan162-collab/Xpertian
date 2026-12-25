@@ -292,6 +292,31 @@ def learn(db: Session, challenge: Challenge) -> None:
         )
 
 
+# ---------- How long the questions take ----------
+
+
+def seconds_of(question: Picked) -> int:
+    """How long this question may take. Every recipe has its own times, and written questions go by their level."""
+    name, _, level = question.key.partition(":")
+    if name in RECIPES:
+        return RECIPES[name].seconds_at(int(level))
+    return seconds_for(question.difficulty, question.text)
+
+
+def usual_seconds(topic: str, level: int) -> int:
+    """About how long a question gets in this topic at this level, before the questions are picked."""
+    only = TOPICS[topic].area if topic in TOPICS else ""
+    times: dict[str, list[int]] = {}
+    for recipe in RECIPES.values():
+        if recipe.lowest <= level <= recipe.highest and (not only or recipe.area == only):
+            times.setdefault(recipe.area, []).append(recipe.seconds_at(level))
+    if not times:
+        return seconds_for(level, "")
+    # In mixed maths every area gets its turn, whichever has the most recipes
+    averages = [sum(some) / len(some) for some in times.values()]
+    return 5 * round(sum(averages) / len(averages) / 5)
+
+
 def questions_from(picked: list[Picked]) -> list[Question]:
     """The rows for a challenge's questions."""
     return [
@@ -301,7 +326,7 @@ def questions_from(picked: list[Picked]) -> list[Question]:
             options=[],
             correct_index=None,
             answer=one.answer,
-            seconds=seconds_for(one.difficulty, one.text),
+            seconds=seconds_of(one),
             bank_key=one.key,
         )
         for position, one in enumerate(picked)

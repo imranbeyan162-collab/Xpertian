@@ -19,7 +19,7 @@ function FriendsScreen() {
   return (
     <Frame title="Waiting room" aside="4 players">
       <p className="text-xl font-semibold leading-snug text-ink">Friday geometry night</p>
-      <p className="mt-0.5 text-sm text-graphite">10 questions, about 50 seconds each</p>
+      <p className="mt-0.5 text-sm text-graphite">10 questions, about 1 min 30 sec each</p>
 
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-mist px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-3">

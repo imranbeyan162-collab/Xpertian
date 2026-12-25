@@ -50,7 +50,7 @@ def whole_triangle(rng) -> tuple[int, int, int, int]:
 # ---------- Levels 5 to 8 ----------
 
 
-@recipe("height_in_a_right_triangle", "Geometry", 5, 7)
+@recipe("height_in_a_right_triangle", "Geometry", 5, 7, seconds=(120, 140, 160))
 @redraw
 def height_in_a_right_triangle(rng, step):
     start = "In triangle $ABC$, the angle at $C$ is a right angle. The height from $C$ meets the side $AB$ at $D$."
@@ -72,7 +72,7 @@ def height_in_a_right_triangle(rng, step):
     return f"{start} $AC$ is ${c}$ cm and $CD$ is ${b}$ cm. How long is $AB$, in cm?", longest
 
 
-@recipe("lines_in_a_trapezium", "Geometry", 5, 8)
+@recipe("lines_in_a_trapezium", "Geometry", 5, 8, seconds=(130, 180, 180, 180))
 @redraw
 def lines_in_a_trapezium(rng, step):
     a, b = sorted(rng.sample(range(2, 50), 2), reverse=True)
@@ -96,7 +96,7 @@ def lines_in_a_trapezium(rng, step):
     return f"A trapezium has parallel sides of ${x + y}$ cm and ${y - x}$ cm. A line parallel to them cuts it into two pieces with equal areas. How long is the part of that line inside the trapezium, in cm?", z
 
 
-@recipe("circle_in_a_triangle", "Geometry", 5, 8)
+@recipe("circle_in_a_triangle", "Geometry", 5, 8, seconds=(100, 200, 210, 270))
 @redraw
 def circle_in_a_triangle(rng, step):
     if step == 0:
@@ -117,7 +117,7 @@ def circle_in_a_triangle(rng, step):
     return f"{sides} One circle goes through its three corners, and another one inside it touches all three sides. The centres of the two circles are $d$ cm apart. What is $d^2$?", between
 
 
-@recipe("lines_that_touch_a_circle", "Geometry", 5, 8)
+@recipe("lines_that_touch_a_circle", "Geometry", 5, 8, seconds=(110, 110, 120, 140))
 @redraw
 def lines_that_touch_a_circle(rng, step):
     a, b, c = rng.choice(SMALL)
@@ -151,7 +151,7 @@ def lines_that_touch_a_circle(rng, step):
     return f"Two circles have radii of ${a - small}$ cm and ${small}$ cm, and their centres are ${c}$ cm apart. A straight line touches both circles and passes between them. How far apart are the two points where it touches them, in cm?", b
 
 
-@recipe("cut_by_a_bisector", "Geometry", 5, 8)
+@recipe("cut_by_a_bisector", "Geometry", 5, 8, seconds=(110, 130, 180, 180))
 @redraw
 def cut_by_a_bisector(rng, step):
     a, b, c = (rng.randint(4, 40) for _ in range(3))
@@ -180,7 +180,7 @@ def cut_by_a_bisector(rng, step):
 TENTS = [(p, q, b, c) for p, q, half in MEDIUM for one, two, c in MEDIUM for a, b in ((one, two), (two, one)) if a == half]
 
 
-@recipe("pyramids", "Geometry", 5, 8)
+@recipe("pyramids", "Geometry", 5, 8, seconds=(80, 190, 190, 190))
 @redraw
 def pyramids(rng, step):
     if step == 0:
@@ -211,7 +211,7 @@ def _line(a: int, b: int, end: int) -> str:
     return f"${'-' if a < 0 else ''}{one}x {'-' if b < 0 else '+'} {two}y = {end}$"
 
 
-@recipe("points_and_lines", "Geometry", 5, 8)
+@recipe("points_and_lines", "Geometry", 5, 8, seconds=(120, 140, 220, 170))
 @redraw
 def points_and_lines(rng, step):
     a, b, c = rng.choice(TILTED)
@@ -243,7 +243,7 @@ def points_and_lines(rng, step):
     return f"A circle has its centre at {point(x, y)} and a radius of ${radius}$. How long is the part of the line {_line(a, b, end)} inside the circle?", inside
 
 
-@recipe("circles_with_coordinates", "Geometry", 6, 8)
+@recipe("circles_with_coordinates", "Geometry", 6, 8, seconds=(120, 160, 200))
 @redraw
 def circles_with_coordinates(rng, step):
     x, y, r = rng.randint(-12, 12), rng.randint(-12, 12), rng.randint(2, 15)
@@ -278,7 +278,7 @@ def circles_with_coordinates(rng, step):
 # ---------- Levels 6 to 9 ----------
 
 
-@recipe("where_a_circle_touches", "Geometry", 6, 8)
+@recipe("where_a_circle_touches", "Geometry", 6, 8, seconds=(130, 150, 180))
 @redraw
 def where_a_circle_touches(rng, step):
     x, y, z = (rng.randint(2, 30) for _ in range(3))
@@ -304,7 +304,7 @@ def _sixty(longest: int) -> list[tuple[int, int, int]]:
 SIXTY = _sixty(80)
 
 
-@recipe("two_sides_and_an_angle", "Geometry", 6, 9)
+@recipe("two_sides_and_an_angle", "Geometry", 6, 9, seconds=(120, 180, 210, 260))
 @redraw
 def two_sides_and_an_angle(rng, step):
     if step == 0:
@@ -338,7 +338,7 @@ def two_sides_and_an_angle(rng, step):
     )
 
 
-@recipe("angles_in_a_regular_shape", "Geometry", 6, 8)
+@recipe("angles_in_a_regular_shape", "Geometry", 6, 8, seconds=(150, 190, 240))
 @redraw
 def angles_in_a_regular_shape(rng, step):
     n = rng.randint(7, 60 if step == 2 else 40)
@@ -385,7 +385,7 @@ CUT_CORNERS = [
 ]
 
 
-@recipe("inside_a_box", "Geometry", 7, 10)
+@recipe("inside_a_box", "Geometry", 7, 10, seconds=(110, 140, 190, 240))
 @redraw
 def inside_a_box(rng, step):
     if step == 0:
@@ -419,7 +419,7 @@ def _around(rng, count: int, size: int) -> list[tuple[int, int]] | None:
     return points
 
 
-@recipe("corners_on_a_grid", "Geometry", 7, 10)
+@recipe("corners_on_a_grid", "Geometry", 7, 10, seconds=(170, 210, 270, 210))
 @redraw
 def corners_on_a_grid(rng, step):
     if step < 2:
@@ -445,7 +445,7 @@ def corners_on_a_grid(rng, step):
     return f"A triangle has its corners at $(0, 0)$, {point(a, b)} and $(k, {c})$. Its area is ${size}$. There are two possible values of $k$. What is the larger one?", max(one, two)
 
 
-@recipe("circles_that_touch", "Geometry", 7, 10)
+@recipe("circles_that_touch", "Geometry", 7, 10, seconds=(170, 140, 200, 270))
 @redraw
 def circles_that_touch(rng, step):
     x, y, z = (rng.randint(1, 60) for _ in range(3))
@@ -469,7 +469,7 @@ def circles_that_touch(rng, step):
     return f"Two circles with radii of ${a}$ cm and ${b}$ cm touch each other. Both lie inside a circle with a radius of ${a + b}$ cm and touch it too. One more circle fits between them: it touches the two circles from the outside and the large one from the inside. What is its radius in cm?", answer
 
 
-@recipe("the_shortest_way", "Geometry", 7, 10)
+@recipe("the_shortest_way", "Geometry", 7, 10, seconds=(130, 200, 180, 210))
 @redraw
 def the_shortest_way(rng, step):
     a, b, c = rng.choice(SMALL)
@@ -498,7 +498,7 @@ def the_shortest_way(rng, step):
     )
 
 
-@recipe("lines_from_the_corners", "Geometry", 7, 10)
+@recipe("lines_from_the_corners", "Geometry", 7, 10, seconds=(170, 200, 220, 300))
 @redraw
 def lines_from_the_corners(rng, step):
     (m, n), (p, q) = coprime_pair(rng, 1, 9), coprime_pair(rng, 1, 9)
@@ -528,7 +528,7 @@ def lines_from_the_corners(rng, step):
     )
 
 
-@recipe("the_largest_area", "Geometry", 7, 10)
+@recipe("the_largest_area", "Geometry", 7, 10, seconds=(150, 170, 200, 270))
 @redraw
 def the_largest_area(rng, step):
     a, b = rng.randint(3, 60), rng.randint(3, 60)
@@ -559,7 +559,7 @@ for _a, _b, _ in SMALL:
     PARTNERS.setdefault(_b, []).append(_a)
 
 
-@recipe("squares_on_a_grid", "Geometry", 8, 10)
+@recipe("squares_on_a_grid", "Geometry", 8, 10, seconds=(170, 240, 270))
 @redraw
 def squares_on_a_grid(rng, step):
     m, n = rng.randint(3, 18), rng.randint(3, 18)
@@ -576,7 +576,7 @@ def squares_on_a_grid(rng, step):
 PAIRS = [(one, two) for one in MEDIUM for two in MEDIUM if one[2] == two[2] and one[0] < two[0]]
 
 
-@recipe("four_points_on_a_circle", "Geometry", 8, 10)
+@recipe("four_points_on_a_circle", "Geometry", 8, 10, seconds=(220, 270, 210))
 @redraw
 def four_points_on_a_circle(rng, step):
     one, two = rng.choice(PAIRS)
@@ -592,7 +592,7 @@ def four_points_on_a_circle(rng, step):
     return f"The corners of $ABCD$ lie on a circle, in this order. The lines $AC$ and $BD$ cross at a right angle. $AB$ is ${a}$ cm and $CD$ is ${b}$ cm. What is the radius of the circle, in cm?", F(c, 2)
 
 
-@recipe("medians_and_heights", "Geometry", 8, 10)
+@recipe("medians_and_heights", "Geometry", 8, 10, seconds=(210, 260, 300))
 @redraw
 def medians_and_heights(rng, step):
     if step == 0:
@@ -616,7 +616,7 @@ def medians_and_heights(rng, step):
     return f"The three heights of a triangle are {listed[0]}, {listed[1]} and {listed[2]} cm. What is the area of the triangle in cm²?", area * size * size
 
 
-@recipe("folded_paper", "Geometry", 8, 10)
+@recipe("folded_paper", "Geometry", 8, 10, seconds=(240, 240, 240))
 @redraw
 def folded_paper(rng, step):
     a, b, c = rng.choice(MEDIUM)
@@ -643,7 +643,7 @@ def folded_paper(rng, step):
     return f"A rectangular sheet of paper $ABCD$ has $AB = {b}$ cm and $BC = {c}$ cm. You fold it along a line through $A$, so that corner $D$ lands on the side $BC$. The fold meets the side $CD$ at $F$. How long is $DF$, in cm?", part
 
 
-@recipe("balls_and_cones", "Geometry", 8, 10)
+@recipe("balls_and_cones", "Geometry", 8, 10, seconds=(200, 190, 260))
 @redraw
 def balls_and_cones(rng, step):
     a, b, c = rng.choice(SMALL)
@@ -667,7 +667,7 @@ def balls_and_cones(rng, step):
     )
 
 
-@recipe("distances_to_a_point", "Geometry", 8, 10)
+@recipe("distances_to_a_point", "Geometry", 8, 10, seconds=(130, 220, 300))
 @redraw
 def distances_to_a_point(rng, step):
     if step == 0:

@@ -13,7 +13,7 @@ import { BIG_PRIMARY_BUTTON, PRIMARY_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { Icon } from "./icons";
 import { Face, PointsChip, type Tint } from "./landing-parts";
 
-const SECONDS = 20;
+const SECONDS = 60;
 const OPTIONS = ["6", "7", "9", "11"];
 const ANSWER = 1;
 const LETTERS = ["A", "B", "C", "D"];
@@ -22,10 +22,10 @@ type Player = { name: string; short: string; tint: Tint; you: boolean; right: bo
 
 // The other four players: how many seconds they take, and whether they get it right
 const RIVALS: Player[] = [
-  { name: "Lina Tesfaye", short: "Lina", tint: "sand", you: false, right: true, at: 7.4 },
-  { name: "Omar Haddad", short: "Omar", tint: "sky", you: false, right: true, at: 11.2 },
-  { name: "Sara Ahmed", short: "Sara", tint: "rose", you: false, right: false, at: 5.3 },
-  { name: "Kenji Sato", short: "Kenji", tint: "sage", you: false, right: true, at: 16.8 },
+  { name: "Lina Tesfaye", short: "Lina", tint: "sand", you: false, right: true, at: 18.4 },
+  { name: "Omar Haddad", short: "Omar", tint: "sky", you: false, right: true, at: 27.2 },
+  { name: "Sara Ahmed", short: "Sara", tint: "rose", you: false, right: false, at: 12.3 },
+  { name: "Kenji Sato", short: "Kenji", tint: "sage", you: false, right: true, at: 41.8 },
 ];
 
 // What each place is worth to someone who just started
@@ -126,7 +126,7 @@ export function HeroChallenge() {
 
   const secondsLeft = phase === "ready" ? SECONDS : Math.max(0, Math.ceil(SECONDS - elapsed));
   const share = phase === "ready" ? 100 : Math.max(0, ((SECONDS - elapsed) / SECONDS) * 100);
-  const hurry = phase === "playing" && secondsLeft <= 3;
+  const hurry = phase === "playing" && secondsLeft <= 10;
 
   // Whether a rival has answered yet, as far as the screen shows
   function hasAnswered(rival: Player): boolean {

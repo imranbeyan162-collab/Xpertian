@@ -386,9 +386,12 @@ class GameOut(BaseModel):
 
     status: str
     question_count: int = 0
-    # The question in front of you and its number, from 1. Empty once you're through, and after the end.
+    # The question in front of you. Empty in the pause before it opens, once you're through, and after the end.
     current: GameQuestion | None = None
+    # Its number, from 1. In the pause it's the number of the question that comes next, and 0 once you're through.
     number: int = 0
+    # In the pause: the seconds until that question opens
+    opens_in: float = 0
     # The clock of that question: how long it gets, and how much of that is left
     question_seconds: int = 0
     question_seconds_left: float = 0

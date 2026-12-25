@@ -25,23 +25,33 @@ const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"];
 const NEW_QUESTION_PAUSE_MS = 450;
 // The clock turns red when this many seconds are left
 const HURRY_SECONDS = 10;
-// If a question is still on screen this long after its clock stopped, ask the server where we are
+// If nothing new is on screen this long after a clock stopped, ask the server where we are
 const STUCK_AFTER_MS = 2500;
 // The clock covers the top of the screen, so a question starts at least this many pixels down
 const BELOW_CLOCK = 130;
 
-// The clock of the question in front of you. It stays in view when you scroll.
-function QuestionClock({ secondsLeft, of, number, count }: { secondsLeft: number; of: number; number: number; count: number }) {
-  const hurry = secondsLeft <= HURRY_SECONDS;
+type QuestionClockProps = {
+  secondsLeft: number;
+  of: number;
+  number: number;
+  count: number;
+  // The pause before the question opens
+  waiting: boolean;
+};
+
+// The clock of the question in front of you, or of the pause before it. It stays in view when you scroll.
+function QuestionClock({ secondsLeft, of, number, count, waiting }: QuestionClockProps) {
+  const hurry = !waiting && secondsLeft <= HURRY_SECONDS;
   return (
     <div className="top-safe sticky z-20 -mx-5 mt-4 border-b border-rule bg-paper/95 px-5 pb-4 pt-3 backdrop-blur sm:-mx-8 sm:px-8">
       <div className="flex items-end justify-between gap-4">
         <span className="pb-1 text-sm text-graphite">
           Question {number} of {count}
+          {waiting && " starts in"}
         </span>
         <span
           role="timer"
-          aria-label="Time left for this question"
+          aria-label={waiting ? "Time until this question starts" : "Time left for this question"}
           className={`font-display text-6xl font-bold leading-[0.85] tabular-nums sm:text-7xl ${hurry ? "text-live" : "text-ink"}`}
         >
           {formatClock(secondsLeft)}
@@ -50,9 +60,9 @@ function QuestionClock({ secondsLeft, of, number, count }: { secondsLeft: number
       <div className="mt-3 h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
         <div
           // A new question starts with a full bar at once, instead of sliding back to it
-          key={number}
+          key={`${number}-${waiting}`}
           className={`h-full rounded-full transition-[width] duration-300 ${hurry ? "bg-live" : "bg-brand"}`}
-          style={{ width: `${Math.min(100, (secondsLeft / Math.max(1, of)) * 100)}%` }}
+          style={{ width: `${waiting ? 100 : Math.min(100, (secondsLeft / Math.max(1, of)) * 100)}%` }}
         />
       </div>
     </div>
@@ -65,10 +75,13 @@ export function Game({ code, players, questionCount, you }: GameProps) {
   // Something that happened by itself, like a question that ran out of time
   const [notice, setNotice] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
+  // Whether the last question had a box to type in. It stays there in the pause, so a phone keeps its keyboard open.
+  const [keepBox, setKeepBox] = useState(false);
   // The answer being sent right now, to show on its button
   const [sending, setSending] = useState<Reply | null>(null);
-  // The moment this question closes, on this device's clock
+  // The moment this question closes, and in the pause the moment the next one opens, on this device's clock
   const [closesAt, setClosesAt] = useState(0);
+  const [opensAt, setOpensAt] = useState(0);
   const [now, setNow] = useState(0);
 
   // An answer is on its way, so nothing else may be sent
@@ -85,6 +98,8 @@ export function Game({ code, players, questionCount, you }: GameProps) {
     setGame(state);
     setNow(moment);
     setClosesAt(moment + state.question_seconds_left * 1000);
+    setOpensAt(moment + state.opens_in * 1000);
+    if (state.current) setKeepBox(state.current.options.length === 0);
     const id = state.current?.id ?? null;
     if (id !== shownQuestion.current) {
       shownQuestion.current = id;
@@ -126,6 +141,8 @@ export function Game({ code, players, questionCount, you }: GameProps) {
   const current = game?.current ?? null;
   const currentId = current?.id ?? null;
   const number = game?.number ?? 0;
+  // The short pause before a question
+  const waiting = current === null && number > 0;
 
   // Send an answer and show the question that comes back
   const send = useCallback(
@@ -155,10 +172,23 @@ export function Game({ code, players, questionCount, you }: GameProps) {
 
   // Tick the clock
   useEffect(() => {
-    if (currentId === null) return;
+    if (currentId === null && !waiting) return;
     const ticker = setInterval(() => setNow(rightNow()), 200);
     return () => clearInterval(ticker);
-  }, [currentId]);
+  }, [currentId, waiting]);
+
+  // When the pause is over, get the question. With a bad connection, keep asking.
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => void load(), Math.max(0, opensAt - rightNow()));
+    const rescue = setInterval(() => {
+      if (rightNow() >= opensAt + STUCK_AFTER_MS) void load();
+    }, STUCK_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(rescue);
+    };
+  }, [waiting, opensAt, load]);
 
   // When the time is up, what you typed is sent for you. The server closes the question a moment later.
   const lastTyped = useRef("");
@@ -189,11 +219,11 @@ export function Game({ code, players, questionCount, you }: GameProps) {
 
   // Every new question starts in view and ready for typing, and on a phone the keyboard stays open
   useEffect(() => {
-    if (currentId === null) return;
+    if (currentId === null && !waiting) return;
     input.current?.focus({ preventScroll: true });
     const top = questionArea.current?.getBoundingClientRect().top ?? BELOW_CLOCK;
     if (top < BELOW_CLOCK) window.scrollBy({ top: top - BELOW_CLOCK });
-  }, [currentId]);
+  }, [currentId, waiting]);
 
   function choose(reply: Reply) {
     if (current === null || rightNow() < ignoreTapsUntil.current) return;
@@ -218,16 +248,22 @@ export function Game({ code, players, questionCount, you }: GameProps) {
     );
   }
 
-  const typing = current !== null && current.options.length === 0;
-  const secondsLeft = Math.max(0, Math.ceil((closesAt - now) / 1000));
-  const behindYou = current === null ? questionCount : number - 1;
+  const typing = current === null ? keepBox : current.options.length === 0;
+  const secondsLeft = Math.max(0, Math.ceil(((waiting ? opensAt : closesAt) - now) / 1000));
+  const behindYou = number === 0 ? questionCount : number - 1;
   const passing = sending !== null && "passed" in sending;
 
   return (
     <>
-      {current && (
+      {number > 0 && (
         <>
-          <QuestionClock secondsLeft={secondsLeft} of={game.question_seconds} number={number} count={game.question_count} />
+          <QuestionClock
+            secondsLeft={secondsLeft}
+            of={game.question_seconds}
+            number={number}
+            count={game.question_count}
+            waiting={waiting}
+          />
 
           <section ref={questionArea} className="mt-8">
             {notice && (
@@ -236,11 +272,11 @@ export function Game({ code, players, questionCount, you }: GameProps) {
               </p>
             )}
             <h2
-              key={current.id}
+              key={current?.id ?? `before-${number}`}
               dir="auto"
               className="animate-enter text-pretty text-2xl font-semibold leading-snug text-ink sm:text-[28px]"
             >
-              {typing ? <MathText text={current.text} /> : current.text}
+              {current === null ? `Get ready for question ${number}.` : typing ? <MathText text={current.text} /> : current.text}
             </h2>
 
             {typing ? (
@@ -260,7 +296,8 @@ export function Game({ code, players, questionCount, you }: GameProps) {
                     enterKeyHint="send"
                     maxLength={40}
                     value={typed}
-                    onChange={(event) => setTyped(event.target.value)}
+                    // In the pause there's nothing to answer yet, so late typing goes nowhere
+                    onChange={(event) => !waiting && setTyped(event.target.value)}
                     aria-invalid={problem !== null}
                     aria-describedby="answer-hint"
                     className="mt-1 w-full border-0 border-b-2 border-line bg-transparent px-0 pb-2 pt-1 font-display text-4xl font-bold tabular-nums text-ink outline-none transition-colors hover:border-line-strong focus:border-brand"
@@ -281,8 +318,8 @@ export function Game({ code, players, questionCount, you }: GameProps) {
                 </button>
               </form>
             ) : (
-              <div key={`options-${current.id}`} dir="auto" className="mt-8 flex animate-enter flex-col gap-3">
-                {current.options.map((option, index) => {
+              <div key={`options-${currentId}`} dir="auto" className="mt-8 flex animate-enter flex-col gap-3">
+                {current?.options.map((option, index) => {
                   const chosen = sending !== null && "chosen_index" in sending && sending.chosen_index === index;
                   return (
                     <button
@@ -302,7 +339,7 @@ export function Game({ code, players, questionCount, you }: GameProps) {
               </div>
             )}
 
-            <div className="mt-5 flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-6">
+            <div className={`mt-5 flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-6 ${waiting ? "invisible" : ""}`}>
               <p id="answer-hint" className="text-sm text-graphite">
                 {typing
                   ? "Type an exact number like 12, -5, 3/4 or 0.5. If it doesn't end, like 0.333…, write a fraction. You can't go back afterwards."
@@ -321,7 +358,7 @@ export function Game({ code, players, questionCount, you }: GameProps) {
         </>
       )}
 
-      {!current && (
+      {number === 0 && (
         <section className="mt-10 border-y border-rule py-10">
           <h2 className="text-2xl font-semibold text-ink">You&apos;re through all the questions.</h2>
           <p role="status" className="mt-2 text-[15px] text-graphite">

@@ -31,7 +31,7 @@ os.environ["LIVEKIT_URL"] = "wss://voice.test"
 os.environ["LIVEKIT_API_KEY"] = "test-key"
 os.environ["LIVEKIT_API_SECRET"] = secrets.token_hex(32)
 
-from app import challenges, play, security  # noqa: E402
+from app import challenges, clock, play, security  # noqa: E402
 from app.ai import GeneratedQuestion  # noqa: E402
 from app.bank import Picked, add_recipes  # noqa: E402
 from app.clock import GRACE_SECONDS  # noqa: E402
@@ -74,6 +74,12 @@ def pretend_ai(monkeypatch):
         return topic, questions
 
     monkeypatch.setattr(challenges, "generate_quiz", quiz)
+
+
+@pytest.fixture(autouse=True)
+def no_pause(monkeypatch):
+    """Most tests answer one question right after the other. test_question_time.py puts the pause back."""
+    monkeypatch.setattr(clock, "PAUSE_SECONDS", 0)
 
 
 @pytest.fixture

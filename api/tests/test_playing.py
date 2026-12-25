@@ -171,16 +171,17 @@ def test_every_question_closes_on_its_own_clock(room, let_time_pass):
     code, (maya, omar) = room("maya", "omar")
     maya.post(f"/play/{code}/start")
     first = maya.game(code)
-    assert first["question_seconds"] == 30 and 28 < first["question_seconds_left"] <= 30
+    # The time of the recipe the pretend questions come from
+    assert first["question_seconds"] == 70 and 68 < first["question_seconds_left"] <= 70
     omar.send(code, omar.game(code)["current"])
 
     # Just inside the time the internet may take
-    let_time_pass(code, 30 + GRACE_SECONDS - 0.7)
+    let_time_pass(code, 70 + GRACE_SECONDS - 0.7)
     assert maya.game(code)["number"] == 1
     let_time_pass(code, 1)
     now = maya.game(code)
     # The second question opened by itself, and its clock runs whether or not she looks
-    assert now["number"] == 2 and 28 < now["question_seconds_left"] <= 30
+    assert now["number"] == 2 and 68 < now["question_seconds_left"] <= 70
     assert maya.send(code, first["current"]).status_code == 409
     # Omar answered at once, so his second question opened earlier and is closed by now
     let_time_pass(code, 1)
@@ -193,7 +194,7 @@ def test_looking_away_does_not_stop_the_clock(room, let_time_pass):
     maya.game(code)
     let_time_pass(code, 20)
     for _ in range(3):
-        assert maya.game(code)["question_seconds_left"] < 10.5
+        assert maya.game(code)["question_seconds_left"] < 50.5
         maya.post("/play/join", {"code": code})
         maya.log_in()
 
@@ -236,7 +237,7 @@ def test_nobody_can_choose_a_level_or_a_time(sign_up):
     wish = {"topic": "geometry", "question_count": 10, "level": 9, "duration_seconds": 9999, "difficulty": "hard"}
     code = maya.post("/challenges/from-bank", wish).json()["join_code"]
     lobby = maya.post("/play/join", {"code": code}).json()
-    assert (lobby["title"], lobby["level"], lobby["seconds_each"]) == ("Geometry", 1, 35)
+    assert (lobby["title"], lobby["level"], lobby["seconds_each"]) == ("Geometry", 1, 70)
     maya.post(f"/play/{code}/start")
     with SessionLocal() as db:
         questions = db.query(Challenge).filter_by(join_code=code).one().questions
@@ -254,7 +255,7 @@ def test_the_level_follows_your_points_in_that_topic(sign_up, give_points):
         with SessionLocal() as db:
             seen[topic] = [question.seconds for question in db.query(Challenge).filter_by(join_code=code).one().questions]
     # Harder questions get more time, and nobody has to ask for it
-    assert min(seen["geometry"]) >= 70 and max(seen["math"]) <= 50
+    assert sum(seen["geometry"]) > 1.4 * sum(seen["math"])
 
 
 def test_the_level_is_the_average_of_the_room_and_stays_after_the_start(room, give_points):

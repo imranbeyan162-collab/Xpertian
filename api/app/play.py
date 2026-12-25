@@ -1,4 +1,5 @@
 # api/app/play.py
+import math
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -7,8 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_user
-from app.bank import level_of_group, pick_questions, questions_from, remember
-from app.clock import clock, finished_at, progress, seconds_to_choose, time_left, turn_of, usual_seconds
+from app.bank import level_of_group, pick_questions, questions_from, remember, usual_seconds
+from app.clock import clock, finished_at, opens_in, progress, seconds_to_choose, time_left, turn_of
 from app.database import get_db
 from app.fields import topic_name
 from app.invitations import find_invitation, invitable_for, send_invitation
@@ -103,7 +104,7 @@ def describe(challenge: Challenge, user: User, db: Session) -> LobbyOut:
     count = challenge.question_count
     if challenge.source == "bank" and current_status == "draft":
         # The questions aren't picked yet, so this follows the level of whoever is in the room
-        most_seconds = usual_seconds(level) * count
+        most_seconds = usual_seconds(challenge.field, level) * count
     else:
         most_seconds = challenge.duration_seconds
     return LobbyOut(
@@ -326,8 +327,13 @@ def running_game(challenge: Challenge, participant: Participant) -> GameOut:
     turn = turn_of(challenge, participant, now)
     if turn.index < len(challenge.questions):
         question = challenge.questions[turn.index]
-        reply.current = as_seen(question)
         reply.number = turn.index + 1
+        pause = opens_in(turn, now)
+        if pause > 0:
+            # Not a word about the question before it opens
+            reply.opens_in = math.ceil(pause * 100) / 100
+            return reply
+        reply.current = as_seen(question)
         reply.question_seconds = question.seconds
         reply.question_seconds_left = round(time_left(challenge, turn, now), 2)
     return reply
@@ -411,7 +417,7 @@ def answer(
     now = datetime.now(timezone.utc)
     turn = turn_of(challenge, participant, now)
     question = challenge.questions[turn.index] if turn.index < len(challenge.questions) else None
-    if question is None or question.id != data.question_id:
+    if question is None or question.id != data.question_id or opens_in(turn, now) > 0:
         # Too late, answered already, or not open yet
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That question isn't open.")
 

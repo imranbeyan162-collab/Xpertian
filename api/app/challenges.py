@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.ai import AIError, generate_quiz, is_ready
 from app.auth import get_current_user
-from app.bank import level_for
-from app.clock import seconds_to_choose, usual_seconds
+from app.bank import level_for, usual_seconds
+from app.clock import seconds_to_choose
 from app.database import get_db
 from app.fields import TOPICS, topic_name
 from app.models import Challenge, Participant, Question, User
@@ -110,7 +110,7 @@ def challenge_from_bank(
         db,
         user.id,
         topic_name(data.topic),
-        usual_seconds(level) * data.question_count,
+        usual_seconds(data.topic, level) * data.question_count,
         [],
         field=data.topic,
         source="bank",

@@ -204,9 +204,12 @@ export type RankRow = {
 export type GameState = {
   status: "live" | "finished";
   question_count: number;
-  // The question in front of you and its number, from 1. Null once you're through.
+  // The question in front of you. Null in the pause before it opens, and once you're through.
   current: GameQuestion | null;
+  // Its number, from 1. In the pause it's the number of the question that comes next, and 0 once you're through.
   number: number;
+  // In the pause: the seconds until that question opens
+  opens_in: number;
   // How long this question gets, and how much of that is left
   question_seconds: number;
   question_seconds_left: number;

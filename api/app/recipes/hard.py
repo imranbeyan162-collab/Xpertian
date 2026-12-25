@@ -7,7 +7,7 @@ from math import comb, gcd, isqrt
 from app.recipes.base import count_divisors, coprime_pair, factors, listed, poly, recipe, rich_number, totient
 
 
-@recipe("pairs_on_a_line", "Numbers", 7, 9)
+@recipe("pairs_on_a_line", "Numbers", 7, 9, seconds=(180, 210, 240))
 def pairs_on_a_line(rng, step):
     a, b = coprime_pair(rng, 2, 15)
     if step < 2:
@@ -27,7 +27,7 @@ def pairs_on_a_line(rng, step):
     )
 
 
-@recipe("walk_on_a_grid", "Counting", 7, 8)
+@recipe("walk_on_a_grid", "Counting", 7, 8, seconds=(200, 240))
 def walk_on_a_grid(rng, step):
     w, h = rng.randint(4, 9), rng.randint(4, 9)
     a, b = rng.randint(1, w - 1), rng.randint(1, h - 1)
@@ -60,7 +60,7 @@ def square_differences(number: int) -> list[int]:
     ]
 
 
-@recipe("difference_of_squares", "Numbers", 7, 8)
+@recipe("difference_of_squares", "Numbers", 7, 8, seconds=(200, 230))
 def difference_of_squares(rng, step):
     while True:
         number = rng.randint(40, 1000) if step == 0 else rng.randint(1000, 12000)
@@ -72,7 +72,7 @@ def difference_of_squares(rng, step):
             )
 
 
-@recipe("ways_to_pay", "Counting", 7, 9)
+@recipe("ways_to_pay", "Counting", 7, 9, seconds=(200, 270, 270))
 def ways_to_pay(rng, step):
     while True:
         coins = sorted(rng.sample(range(2, 16), 3 if step == 0 else 4))
@@ -91,7 +91,7 @@ def ways_to_pay(rng, step):
     )
 
 
-@recipe("two_unit_fractions", "Numbers", 8, 9)
+@recipe("two_unit_fractions", "Numbers", 8, 9, seconds=(180, 210))
 def two_unit_fractions(rng, step):
     number = rich_number(rng, 6, 600 * (step + 1), 4)
     everything = count_divisors(number * number)
@@ -101,7 +101,7 @@ def two_unit_fractions(rng, step):
     return f"How many pairs of positive whole numbers with $x < y$ satisfy ${equation}$?", (everything - 1) // 2
 
 
-@recipe("pairs_with_a_multiple", "Numbers", 8, 9)
+@recipe("pairs_with_a_multiple", "Numbers", 8, 9, seconds=(170, 200))
 def pairs_with_a_multiple(rng, step):
     if step == 0:
         number = rich_number(rng, 30, 5000, 6)
@@ -118,7 +118,7 @@ def pairs_with_a_multiple(rng, step):
     )
 
 
-@recipe("numbers_in_a_row", "Numbers", 8, 9)
+@recipe("numbers_in_a_row", "Numbers", 8, 9, seconds=(220, 240))
 def numbers_in_a_row(rng, step):
     while True:
         number = rng.randint(30, 1500) if step == 0 else rng.randint(1500, 20000)
@@ -136,7 +136,7 @@ def numbers_in_a_row(rng, step):
             )
 
 
-@recipe("three_factors", "Counting", 8, 9)
+@recipe("three_factors", "Counting", 8, 9, seconds=(200, 220))
 def three_factors(rng, step):
     number = rich_number(rng, 12, 3000, 6)
     ordered = 1
@@ -152,7 +152,7 @@ def three_factors(rng, step):
     )
 
 
-@recipe("line_inside_a_triangle", "Geometry", 8, 9)
+@recipe("line_inside_a_triangle", "Geometry", 8, 9, seconds=(190, 250))
 def line_inside_a_triangle(rng, step):
     while True:
         a, b, c = (rng.randint(4, 40) for _ in range(3))
@@ -167,7 +167,7 @@ def line_inside_a_triangle(rng, step):
     )
 
 
-@recipe("points_inside_a_triangle", "Geometry", 8, 9)
+@recipe("points_inside_a_triangle", "Geometry", 8, 9, seconds=(240, 240))
 def points_inside_a_triangle(rng, step):
     reach = 12 + 18 * step
     while True:
@@ -182,7 +182,7 @@ def points_inside_a_triangle(rng, step):
     )
 
 
-@recipe("remainder_far_along", "Numbers", 8, 10)
+@recipe("remainder_far_along", "Numbers", 8, 10, seconds=(220, 240, 240))
 def remainder_far_along(rng, step):
     a, b = rng.randint(1, 9), rng.randint(1, 9)
     p, q = (1, 1) if step == 0 else (rng.randint(1, 5), rng.randint(1, 5))
@@ -198,7 +198,7 @@ def remainder_far_along(rng, step):
     )
 
 
-@recipe("when_does_it_divide", "Numbers", 8, 10)
+@recipe("when_does_it_divide", "Numbers", 8, 10, seconds=(220, 260, 300))
 def when_does_it_divide(rng, step):
     primes = (5, 7, 11, 13, 17, 19, 23)
     while True:
@@ -222,7 +222,7 @@ def when_does_it_divide(rng, step):
     )
 
 
-@recipe("smallest_multiplier", "Numbers", 8, 10)
+@recipe("smallest_multiplier", "Numbers", 8, 10, seconds=(190, 240, 270))
 def smallest_multiplier(rng, step):
     low, high = ((30, 100), (100, 400), (400, 1500))[step]
     while True:
@@ -236,14 +236,14 @@ def smallest_multiplier(rng, step):
     )
 
 
-@recipe("tower_of_powers", "Numbers", 9, 10)
+@recipe("tower_of_powers", "Numbers", 9, 10, seconds=(200, 270))
 def tower_of_powers(rng, step):
     a, b, c = rng.randint(2, 20), rng.randint(2, 9), rng.randint(3, 9)
     m = rng.randint(7, 40) if step == 0 else rng.randint(40, 200)
     return f"What is the remainder when ${a}^{{{b}^{{{c}}}}}$ is divided by ${m}$?", pow(a, b**c, m)
 
 
-@recipe("choices_not_divisible", "Counting", 9, 10)
+@recipe("choices_not_divisible", "Counting", 9, 10, seconds=(210, 250))
 def choices_not_divisible(rng, step):
     prime = rng.choice((2, 3, 5, 7))
     number = rng.randint(30, 400) if step == 0 else rng.randint(400, 6000)
@@ -268,7 +268,7 @@ def _divisor_table(top: int) -> list[int]:
 DIVISOR_TABLE = _divisor_table(2000)
 
 
-@recipe("exactly_this_many_divisors", "Numbers", 9, 10)
+@recipe("exactly_this_many_divisors", "Numbers", 9, 10, seconds=(150, 210))
 def exactly_this_many_divisors(rng, step):
     while True:
         top = rng.randint(60, 400) if step == 0 else rng.randint(400, 2000)
@@ -278,7 +278,7 @@ def exactly_this_many_divisors(rng, step):
             return f"How many whole numbers from $1$ to ${top}$ have exactly ${number}$ positive divisors?", ways
 
 
-@recipe("subsets_by_sum", "Counting", 9, 10)
+@recipe("subsets_by_sum", "Counting", 9, 10, seconds=(210, 300))
 def subsets_by_sum(rng, step):
     size = rng.randint(6, 14) if step == 0 else rng.randint(12, 30)
     m = rng.randint(3, 13)
@@ -291,7 +291,7 @@ def subsets_by_sum(rng, step):
     return rf"How many subsets of $\{{1, 2, 3, \dots, {size}\}}$ have a sum {rule}?{note}", ways[left]
 
 
-@recipe("pairs_of_squares", "Numbers", 9, 10)
+@recipe("pairs_of_squares", "Numbers", 9, 10, seconds=(220, 270))
 def pairs_of_squares(rng, step):
     m, top = rng.randint(3, 13), rng.randint(20, 100) if step == 0 else rng.randint(100, 600)
     plus = rng.choice((1, 1, 2, 3))
@@ -309,7 +309,7 @@ def pairs_of_squares(rng, step):
     )
 
 
-@recipe("pairs_by_common_factor", "Numbers", 9, 10)
+@recipe("pairs_by_common_factor", "Numbers", 9, 10, seconds=(240, 280))
 def pairs_by_common_factor(rng, step):
     shared, most = rng.randint(1, 12), rng.randint(15, 40) if step == 0 else rng.randint(40, 90)
     top = shared * most + rng.randint(0, shared - 1)
@@ -319,7 +319,7 @@ def pairs_by_common_factor(rng, step):
     )
 
 
-@recipe("multiples_without_a_digit", "Counting", 9, 10)
+@recipe("multiples_without_a_digit", "Counting", 9, 10, seconds=(220, 300))
 def multiples_without_a_digit(rng, step):
     top = 10 ** (3 + step) - 1
     top = rng.randint(top // 4, top)
@@ -330,7 +330,7 @@ def multiples_without_a_digit(rng, step):
     )
 
 
-@recipe("triples_with_a_multiple", "Numbers", 10, 10)
+@recipe("triples_with_a_multiple", "Numbers", 10, 10, seconds=(240,))
 def triples_with_a_multiple(rng, step):
     number = rich_number(rng, 12, 4000, 6)
     ways = 1
@@ -339,7 +339,7 @@ def triples_with_a_multiple(rng, step):
     return f"How many ordered triples $(a, b, c)$ of positive whole numbers have least common multiple ${number}$?", ways
 
 
-@recipe("sum_of_common_factors", "Numbers", 9, 10)
+@recipe("sum_of_common_factors", "Numbers", 9, 10, seconds=(240, 270))
 def sum_of_common_factors(rng, step):
     number = rich_number(rng, 24, 900 + 2100 * step, 6)
     return (
@@ -348,7 +348,7 @@ def sum_of_common_factors(rng, step):
     )
 
 
-@recipe("right_triangles_with_a_side", "Geometry", 9, 10)
+@recipe("right_triangles_with_a_side", "Geometry", 9, 10, seconds=(240, 300))
 def right_triangles_with_a_side(rng, step):
     while True:
         leg = rng.randint(12, 600) if step == 0 else rng.randint(400, 3000)

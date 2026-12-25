@@ -7,14 +7,14 @@ from math import gcd
 from app.recipes.base import RIGHT_TRIANGLES, coprime_pair, frac, listed, poly, proper_fraction, recipe
 
 
-@recipe("percent_of", "Numbers", 1, 2)
+@recipe("percent_of", "Numbers", 1, 2, seconds=(70, 85))
 def percent_of(rng, step):
     percent = 5 * rng.randint(1, 19) if step == 0 else rng.randint(2, 99)
     whole = 10 * rng.randint(2, 200) if step == 0 else 50 * rng.randint(2, 80)
     return rf"What is ${percent}\%$ of ${whole}$?", Fraction(percent * whole, 100)
 
 
-@recipe("linear_equation", "Algebra", 1, 3)
+@recipe("linear_equation", "Algebra", 1, 3, seconds=(70, 90, 100))
 def linear_equation(rng, step):
     if step == 0:
         a, x, b = rng.randint(2, 12), rng.randint(2, 20), rng.randint(1, 40)
@@ -27,7 +27,7 @@ def linear_equation(rng, step):
     return f"Solve ${a}(x + {b}) = {c}(x - {d})$. What is $x$?", Fraction(-c * d - a * b, a - c)
 
 
-@recipe("order_of_operations", "Numbers", 1, 2)
+@recipe("order_of_operations", "Numbers", 1, 2, seconds=(60, 75))
 def order_of_operations(rng, step):
     b, c, d = rng.randint(3, 12), rng.randint(3, 12), rng.randint(2, 30)
     if step == 0:
@@ -37,7 +37,7 @@ def order_of_operations(rng, step):
     return rf"What is ${a}^2 - {b} \times ({c} + {d})$?", a * a - b * (c + d)
 
 
-@recipe("fraction_sum", "Numbers", 1, 3)
+@recipe("fraction_sum", "Numbers", 1, 3, seconds=(70, 110, 130))
 def fraction_sum(rng, step):
     first, second, third = (proper_fraction(rng, 12 + 2 * step) for _ in range(3))
     one, two, three = (frac(f.numerator, f.denominator) for f in (first, second, third))
@@ -48,7 +48,7 @@ def fraction_sum(rng, step):
     return rf"What is ${one} \times {two} + {three}$?", first * second + third
 
 
-@recipe("triangle_angles", "Geometry", 1, 2)
+@recipe("triangle_angles", "Geometry", 1, 2, seconds=(55, 90))
 def triangle_angles(rng, step):
     if step == 0:
         a = rng.randint(20, 100)
@@ -67,7 +67,7 @@ def triangle_angles(rng, step):
     )
 
 
-@recipe("rectangle", "Geometry", 1, 2)
+@recipe("rectangle", "Geometry", 1, 2, seconds=(110, 130))
 def rectangle(rng, step):
     width = rng.randint(3, 60)
     longer = rng.randint(1, 40)
@@ -81,7 +81,7 @@ def rectangle(rng, step):
     )
 
 
-@recipe("common_factor", "Numbers", 1, 3)
+@recipe("common_factor", "Numbers", 1, 3, seconds=(100, 80, 90))
 def common_factor(rng, step):
     a, b = coprime_pair(rng, 2, 17 + 4 * step)
     shared = rng.randint(3, 30)
@@ -95,7 +95,7 @@ def common_factor(rng, step):
     return f"What is the greatest common factor of {listed(numbers)}?", gcd(*numbers)
 
 
-@recipe("sequence_term", "Algebra", 1, 3)
+@recipe("sequence_term", "Algebra", 1, 3, seconds=(80, 90, 110))
 def sequence_term(rng, step):
     first, gap, place = rng.randint(1, 30), rng.randint(2, 12), rng.randint(10, 60)
     if step == 1:
@@ -115,7 +115,7 @@ def sequence_term(rng, step):
     )
 
 
-@recipe("speed", "Numbers", 1, 3)
+@recipe("speed", "Numbers", 1, 3, seconds=(75, 80, 170))
 def speed(rng, step):
     if step == 0:
         pace, hours, more = rng.randint(8, 95), rng.randint(2, 6), rng.randint(7, 15)
@@ -140,7 +140,7 @@ def speed(rng, step):
     )
 
 
-@recipe("ratio_share", "Numbers", 1, 2)
+@recipe("ratio_share", "Numbers", 1, 2, seconds=(80, 100))
 def ratio_share(rng, step):
     a, b = coprime_pair(rng, 1, 12)
     each = rng.randint(3, 40)
@@ -157,7 +157,7 @@ def ratio_share(rng, step):
     )
 
 
-@recipe("average", "Numbers", 1, 2)
+@recipe("average", "Numbers", 1, 2, seconds=(70, 80))
 def average(rng, step):
     numbers = [rng.randint(3, 60) for _ in range(4)]
     if step == 0:
@@ -170,7 +170,7 @@ def average(rng, step):
     return f"The average of five numbers is ${mean}$. Four of them are {listed(numbers)}. What is the fifth?", fifth
 
 
-@recipe("percent_change", "Numbers", 2, 4)
+@recipe("percent_change", "Numbers", 2, 4, seconds=(80, 110, 100))
 def percent_change(rng, step):
     price, up, down = 20 * rng.randint(5, 100), rng.randint(2, 60), rng.randint(2, 60)
     if step == 0:
@@ -187,7 +187,7 @@ def percent_change(rng, step):
     return rf"After a ${down}\%$ discount, a bike costs ${now}$. What did it cost before the discount?", price
 
 
-@recipe("equation_pair", "Algebra", 2, 4)
+@recipe("equation_pair", "Algebra", 2, 4, seconds=(60, 100, 130))
 def equation_pair(rng, step):
     x, y, z = (rng.randint(-6, 14) for _ in range(3))
     if step == 0:
@@ -202,7 +202,7 @@ def equation_pair(rng, step):
     return f"$x + y = {x + y}$, $y + z = {y + z}$ and $z + x = {z + x}$. What is $xyz$?", x * y * z
 
 
-@recipe("similar_shapes", "Geometry", 2, 4)
+@recipe("similar_shapes", "Geometry", 2, 4, seconds=(80, 95, 140))
 def similar_shapes(rng, step):
     a, b = sorted(coprime_pair(rng, 2, 12))
     if step < 2:
@@ -221,7 +221,7 @@ def similar_shapes(rng, step):
     )
 
 
-@recipe("quadratic", "Algebra", 3, 4)
+@recipe("quadratic", "Algebra", 3, 4, seconds=(120, 140))
 def quadratic(rng, step):
     if step == 0:
         r, s = rng.sample(range(-20, 31), 2)
@@ -233,7 +233,7 @@ def quadratic(rng, step):
     return f"What is the larger solution of ${poly([a, -top - a * s, top * s])} = 0$?", max(Fraction(top, a), Fraction(s))
 
 
-@recipe("work_together", "Numbers", 3, 5)
+@recipe("work_together", "Numbers", 3, 5, seconds=(120, 150, 240))
 def work_together(rng, step):
     a, b, c = rng.sample(range(2, 61), 3)
     if step == 0:
@@ -258,7 +258,7 @@ def work_together(rng, step):
     )
 
 
-@recipe("right_triangle", "Geometry", 3, 4)
+@recipe("right_triangle", "Geometry", 3, 4, seconds=(150, 200))
 def right_triangle(rng, step):
     short, tall, longest = rng.choice(RIGHT_TRIANGLES)
     if rng.random() < 0.5:
@@ -281,7 +281,7 @@ def in_base(number: int, base: int) -> str:
     return digits or "0"
 
 
-@recipe("number_bases", "Numbers", 3, 5)
+@recipe("number_bases", "Numbers", 3, 5, seconds=(120, 130, 120))
 def number_bases(rng, step):
     base = rng.randint(3, 9)
     if step == 0:
@@ -298,7 +298,7 @@ def number_bases(rng, step):
     )
 
 
-@recipe("last_digit", "Numbers", 3, 5)
+@recipe("last_digit", "Numbers", 3, 5, seconds=(80, 110, 130))
 def last_digit(rng, step):
     bases = [rng.choice([n for n in range(2, 100) if n % 10 not in (0, 1, 5)]) for _ in range(step + 1)]
     powers = [rng.randint(11, 400) for _ in bases]
@@ -306,7 +306,7 @@ def last_digit(rng, step):
     return f"What is the last digit of ${shown}$?", sum(pow(base, power, 10) for base, power in zip(bases, powers)) % 10
 
 
-@recipe("functions", "Algebra", 3, 4)
+@recipe("functions", "Algebra", 3, 4, seconds=(80, 110))
 def functions(rng, step):
     a, b, c = rng.randint(2, 9), rng.randint(-12, 12), rng.randint(-12, 12)
     if step == 0:
@@ -316,7 +316,7 @@ def functions(rng, step):
     return f"$f(x) = {poly([a, b])}$. For which $x$ is $f(f(x)) = {end}$?", Fraction(Fraction(end - b, a) - b, a)
 
 
-@recipe("long_sum", "Algebra", 3, 5)
+@recipe("long_sum", "Algebra", 3, 5, seconds=(130, 120, 130))
 def long_sum(rng, step):
     k = rng.randint(2, 15)
     if step == 0:
@@ -333,7 +333,7 @@ def long_sum(rng, step):
     )
 
 
-@recipe("two_dice", "Chance", 3, 5)
+@recipe("two_dice", "Chance", 3, 5, seconds=(120, 140, 180))
 def two_dice(rng, step):
     a, b = rng.randint(4, 20), rng.randint(4, 20)
     start = f"Two fair dice have ${a}$ and ${b}$ sides, each numbered from $1$ up. What is the chance that "

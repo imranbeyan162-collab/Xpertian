@@ -7,6 +7,8 @@ from fractions import Fraction
 from math import gcd
 from random import Random
 
+from app.clock import LONGEST, SHORTEST
+
 TOP_LEVEL = 10
 # A recipe that never finds fitting numbers has a mistake in it. It stops here instead of freezing the server.
 MAX_DRAWS = 100_000
@@ -19,7 +21,13 @@ class Recipe:
     area: str
     lowest: int
     highest: int
+    # How long a question gets at each level from lowest to highest, with reading and working it out on paper
+    seconds: tuple[int, ...]
     build: Callable[[Random, int], tuple[str, int | Fraction]]
+
+    def seconds_at(self, level: int) -> int:
+        """The time at this level. Levels outside its range use its nearest one."""
+        return self.seconds[min(max(level, self.lowest), self.highest) - self.lowest]
 
 
 @dataclass(frozen=True)
@@ -33,13 +41,15 @@ class Made:
 RECIPES: dict[str, Recipe] = {}
 
 
-def recipe(key: str, area: str, lowest: int, highest: int):
+def recipe(key: str, area: str, lowest: int, highest: int, seconds: tuple[int, ...]):
     """Add a recipe to the list."""
 
     def add(build):
         if key in RECIPES or area not in AREAS or not 1 <= lowest <= highest <= TOP_LEVEL:
             raise ValueError(f"The recipe {key} is set up wrong.")
-        RECIPES[key] = Recipe(key, area, lowest, highest, build)
+        if len(seconds) != highest - lowest + 1 or not all(SHORTEST <= time <= LONGEST for time in seconds):
+            raise ValueError(f"The recipe {key} needs one time for each of its levels, from {SHORTEST} to {LONGEST} seconds.")
+        RECIPES[key] = Recipe(key, area, lowest, highest, seconds, build)
         return build
 
     return add

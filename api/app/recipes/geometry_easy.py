@@ -28,7 +28,7 @@ def straight(up: int, start: int) -> str:
 # ---------- Levels 1 to 4 ----------
 
 
-@recipe("angles_at_a_point", "Geometry", 1, 3)
+@recipe("angles_at_a_point", "Geometry", 1, 3, seconds=(60, 75, 110))
 @redraw
 def angles_at_a_point(rng, step):
     if step == 0:
@@ -50,7 +50,7 @@ def angles_at_a_point(rng, step):
     return f"Two angles lie next to each other on a straight line. They are {one} and {two}. How many degrees is the larger one?", max(a * x + b, c * x + d)
 
 
-@recipe("side_and_perimeter", "Geometry", 1, 3)
+@recipe("side_and_perimeter", "Geometry", 1, 3, seconds=(65, 100, 120))
 @redraw
 def side_and_perimeter(rng, step):
     a, b = rng.randint(3, 60), rng.randint(3, 60)
@@ -66,7 +66,7 @@ def side_and_perimeter(rng, step):
     return f"A rectangle is ${times}$ times as long as it is wide. Its perimeter is ${2 * (times + 1) * wide}$ cm. What is its area in cm²?", times * wide * wide
 
 
-@recipe("triangle_height", "Geometry", 1, 3)
+@recipe("triangle_height", "Geometry", 1, 3, seconds=(75, 80, 130))
 @redraw
 def triangle_height(rng, step):
     base, height = rng.randint(3, 40), rng.randint(3, 40)
@@ -82,7 +82,7 @@ def triangle_height(rng, step):
     return f"The two shorter sides of a right triangle are ${a}$ cm and ${b}$ cm long, and the longest side is ${c}$ cm. How far is the corner with the right angle from the longest side, in cm?", F(a * b, c)
 
 
-@recipe("slanted_shapes", "Geometry", 1, 3)
+@recipe("slanted_shapes", "Geometry", 1, 3, seconds=(80, 95, 110))
 @redraw
 def slanted_shapes(rng, step):
     a, b, h = rng.randint(4, 40), rng.randint(3, 40), rng.randint(3, 30)
@@ -99,7 +99,7 @@ def slanted_shapes(rng, step):
     return f"A trapezium has an area of ${(a + b) * h // 2}$ cm². Its parallel sides are ${h}$ cm apart, and one of them is ${a}$ cm long. How long is the other one, in cm?", b
 
 
-@recipe("polygon_angles", "Geometry", 1, 4)
+@recipe("polygon_angles", "Geometry", 1, 4, seconds=(70, 80, 140, 140))
 @redraw
 def polygon_angles(rng, step):
     if step < 2:
@@ -122,7 +122,7 @@ def polygon_angles(rng, step):
     return f"In a polygon, every angle is smaller than {deg(180)}. All its angles except one add up to {deg(total - last)}. How many degrees is the last angle?", last
 
 
-@recipe("circle_size", "Geometry", 1, 3)
+@recipe("circle_size", "Geometry", 1, 3, seconds=(75, 95, 100))
 @redraw
 def circle_size(rng, step):
     r = rng.randint(3, 99)
@@ -141,7 +141,7 @@ def circle_size(rng, step):
     return f"A round pond has a radius of ${small}$ m. A path of ${wide}$ m wide goes all the way around it. The area of the path is $k\\pi$ m². What is $k$?", (small + wide) ** 2 - small**2
 
 
-@recipe("block_and_tank", "Geometry", 1, 3)
+@recipe("block_and_tank", "Geometry", 1, 3, seconds=(85, 120, 100))
 @redraw
 def block_and_tank(rng, step):
     a, b, c = rng.randint(3, 20), rng.randint(3, 20), rng.randint(2, 15)
@@ -156,7 +156,7 @@ def block_and_tank(rng, step):
     return f"A fish tank is ${long}$ cm long and ${wide}$ cm wide. You pour in ${litres}$ litres of water. How deep is the water in cm? One litre is $1000$ cm³.", deep
 
 
-@recipe("moving_points", "Geometry", 1, 3)
+@recipe("moving_points", "Geometry", 1, 3, seconds=(60, 75, 120))
 @redraw
 def moving_points(rng, step):
     x, y, p, q = (rng.randint(-12, 12) for _ in range(4))
@@ -175,7 +175,7 @@ def moving_points(rng, step):
     return f"The point {point(x, y)} makes a quarter turn around the point {point(p, q)}, against the direction of a clock's hands. What is the {asked} coordinate of the point where it ends?", p + q - y if first else q - p + x
 
 
-@recipe("equal_sides", "Geometry", 1, 3)
+@recipe("equal_sides", "Geometry", 1, 3, seconds=(60, 75, 110))
 @redraw
 def equal_sides(rng, step):
     top = 2 * rng.randint(8, 80)
@@ -199,7 +199,7 @@ def equal_sides(rng, step):
     return f"{start} Angle $ABD$ is {deg(3 * low - 180)}. How many degrees is the angle at $A$?", 180 - 2 * low
 
 
-@recipe("parallel_lines", "Geometry", 1, 3)
+@recipe("parallel_lines", "Geometry", 1, 3, seconds=(60, 85, 110))
 @redraw
 def parallel_lines(rng, step):
     a, b = rng.randint(15, 80), rng.randint(15, 80)
@@ -224,7 +224,7 @@ def parallel_lines(rng, step):
 # ---------- Levels 2 to 5 ----------
 
 
-@recipe("painted_block", "Geometry", 2, 5)
+@recipe("painted_block", "Geometry", 2, 5, seconds=(100, 120, 130, 150))
 def painted_block(rng, step):
     a, b, c = (rng.randint(3, 12) for _ in range(3))
     start = f"A wooden block of ${a}$ by ${b}$ by ${c}$ cm is painted on the outside and then cut into cubes of $1$ cm."
@@ -242,7 +242,7 @@ def painted_block(rng, step):
     )
 
 
-@recipe("points_between", "Geometry", 2, 5)
+@recipe("points_between", "Geometry", 2, 5, seconds=(75, 110, 100, 130))
 @redraw
 def points_between(rng, step):
     x, y, u, v = (rng.randint(-15, 15) for _ in range(4))
@@ -267,7 +267,7 @@ def points_between(rng, step):
     return f"Point $P$ lies on the line from $A({x}, {y})$ to $B({u}, {v})$, and $AP : PB = {m} : {n}$. What do you get when you add the two coordinates of $P$?", F(n * (x + y) + m * (u + v), m + n)
 
 
-@recipe("across_the_shape", "Geometry", 2, 5)
+@recipe("across_the_shape", "Geometry", 2, 5, seconds=(100, 120, 130, 140))
 @redraw
 def across_the_shape(rng, step):
     a, b, c = rng.choice(SMALL)
@@ -291,7 +291,7 @@ def across_the_shape(rng, step):
 # ---------- Levels 3 to 6 ----------
 
 
-@recipe("pie_slices", "Geometry", 3, 6)
+@recipe("pie_slices", "Geometry", 3, 6, seconds=(90, 110, 120, 200))
 @redraw
 def pie_slices(rng, step):
     r, angle = rng.randint(3, 60), 5 * rng.randint(4, 65)
@@ -320,7 +320,7 @@ def pie_slices(rng, step):
     )
 
 
-@recipe("third_side", "Geometry", 3, 5)
+@recipe("third_side", "Geometry", 3, 5, seconds=(90, 150, 180))
 @redraw
 def third_side(rng, step):
     a, b = sorted(rng.sample(range(3, 40), 2))
@@ -338,7 +338,7 @@ def third_side(rng, step):
 # ---------- Levels 4 to 7 ----------
 
 
-@recipe("angles_in_a_circle", "Geometry", 4, 7)
+@recipe("angles_in_a_circle", "Geometry", 4, 7, seconds=(75, 110, 120, 120))
 @redraw
 def angles_in_a_circle(rng, step):
     if step == 0:
@@ -369,7 +369,7 @@ def angles_in_a_circle(rng, step):
     return f"From a point $P$ outside a circle, one line meets the circle at $A$ and then at $B$, and another line meets it at $C$ and then at $D$. The part of the circle from $A$ to $C$ inside angle $P$ is {deg(near)}, and the part from $B$ to $D$ is {deg(far)}. How many degrees is the angle at $P$?", (far - near) // 2
 
 
-@recipe("round_solids", "Geometry", 4, 7)
+@recipe("round_solids", "Geometry", 4, 7, seconds=(120, 140, 140, 150))
 @redraw
 def round_solids(rng, step):
     r, h = rng.randint(2, 20), rng.randint(3, 40)
@@ -401,7 +401,7 @@ def round_solids(rng, step):
     return f"A cone-shaped glass stands with its tip down and holds ${size * q**3}$ cm³ when it's full. Now the water in it reaches only $\\frac{{{p}}}{{{q}}}$ of the height. How many cm³ of water are in it?", size * p**3
 
 
-@recipe("lines_that_cross", "Geometry", 4, 6)
+@recipe("lines_that_cross", "Geometry", 4, 6, seconds=(110, 120, 150))
 @redraw
 def lines_that_cross(rng, step):
     a, c = rng.randint(1, 6), rng.randint(-6, -1)
@@ -428,7 +428,7 @@ def lines_that_cross(rng, step):
 SAME_LONGEST = [(one, two) for one in SMALL for two in SMALL if one[2] == two[2] and one[0] < two[0]]
 
 
-@recipe("lines_in_a_circle", "Geometry", 4, 7)
+@recipe("lines_in_a_circle", "Geometry", 4, 7, seconds=(110, 130, 170, 210))
 @redraw
 def lines_in_a_circle(rng, step):
     a, b, c = rng.choice(SMALL)
@@ -455,7 +455,7 @@ def lines_in_a_circle(rng, step):
     return f"Two circles with radii of ${c}$ cm and ${other[2]}$ cm cross at $P$ and $Q$. Their centres are ${a + a2}$ cm apart. How long is the line $PQ$, in cm?", 2 * b
 
 
-@recipe("special_angles", "Geometry", 4, 7)
+@recipe("special_angles", "Geometry", 4, 7, seconds=(130, 100, 150, 180))
 @redraw
 def special_angles(rng, step):
     a, b = rng.randint(3, 60), rng.randint(3, 60)
@@ -476,7 +476,7 @@ def special_angles(rng, step):
     return f"Two sides of a triangle are ${a}$ cm and ${b}$ cm long, and the angle between them is {deg(angle)}. A square is drawn on the third side. What is the area of the square in cm²?", a * a + b * b + (a * b if angle == 120 else -a * b)
 
 
-@recipe("a_square_that_fits", "Geometry", 4, 7)
+@recipe("a_square_that_fits", "Geometry", 4, 7, seconds=(100, 150, 180, 240))
 @redraw
 def a_square_that_fits(rng, step):
     r = rng.randint(3, 60)

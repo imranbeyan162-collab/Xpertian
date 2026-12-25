@@ -18,7 +18,7 @@ from app.recipes.base import (
 )
 
 
-@recipe("count_divisors", "Numbers", 4, 6)
+@recipe("count_divisors", "Numbers", 4, 6, seconds=(100, 110, 140))
 def divisors(rng, step):
     if step < 2:
         number = rich_number(rng, 40, 900, 6) if step == 0 else rich_number(rng, 900, 9000, 10)
@@ -30,7 +30,7 @@ def divisors(rng, step):
     )
 
 
-@recipe("count_multiples", "Counting", 4, 7)
+@recipe("count_multiples", "Counting", 4, 7, seconds=(120, 130, 180, 210))
 def multiples(rng, step):
     a, b, c = sorted(rng.sample(range(2, 16), 3))
     top = rng.randint(100, 900)
@@ -51,7 +51,7 @@ def multiples(rng, step):
     )
 
 
-@recipe("remainder_of_a_polynomial", "Algebra", 4, 6)
+@recipe("remainder_of_a_polynomial", "Algebra", 4, 6, seconds=(90, 140, 170))
 def polynomial_remainder(rng, step):
     a, b, c = (rng.randint(-9, 9) for _ in range(3))
     p, q = rng.sample([n for n in range(-6, 9) if n != 0], 2)
@@ -75,7 +75,7 @@ def polynomial_remainder(rng, step):
     )
 
 
-@recipe("follow_the_rule", "Algebra", 4, 6)
+@recipe("follow_the_rule", "Algebra", 4, 6, seconds=(110, 140, 190))
 def recurrence(rng, step):
     first, second = rng.randint(1, 9), rng.randint(1, 9)
     if step == 0:
@@ -104,7 +104,7 @@ def recurrence(rng, step):
     )
 
 
-@recipe("geometric_sum", "Algebra", 4, 5)
+@recipe("geometric_sum", "Algebra", 4, 5, seconds=(100, 100))
 def geometric_sum(rng, step):
     first = rng.randint(1, 30)
     if step == 0:
@@ -123,7 +123,7 @@ def geometric_sum(rng, step):
     )
 
 
-@recipe("balls_from_a_bag", "Chance", 4, 7)
+@recipe("balls_from_a_bag", "Chance", 4, 7, seconds=(100, 110, 150, 210))
 def balls(rng, step):
     r, b, g = rng.randint(3, 14), rng.randint(3, 14), rng.randint(3, 14)
     if step < 2:
@@ -145,7 +145,7 @@ def arrangements_of(digits: list[int]) -> int:
     return ways
 
 
-@recipe("arrange_digits", "Counting", 4, 6)
+@recipe("arrange_digits", "Counting", 4, 6, seconds=(110, 130, 160))
 def arrange_digits(rng, step):
     size = rng.randint(5, 7)
     kinds = rng.sample(range(1, 10), rng.randint(3, size - 1))
@@ -169,7 +169,7 @@ def arrange_digits(rng, step):
     return f"{start}even ${size}$-digit numbers can you make?", arrangements_of(digits) * evens // size
 
 
-@recipe("pick_a_team", "Counting", 4, 6)
+@recipe("pick_a_team", "Counting", 4, 6, seconds=(110, 150, 160))
 def pick_a_team(rng, step):
     girls, boys, team = rng.randint(4, 14), rng.randint(4, 14), rng.randint(3, 5)
     if step == 0:
@@ -188,7 +188,7 @@ def pick_a_team(rng, step):
     )
 
 
-@recipe("triangle_from_corners", "Geometry", 4, 5)
+@recipe("triangle_from_corners", "Geometry", 4, 5, seconds=(120, 160))
 def triangle_from_corners(rng, step):
     reach = 9 + 6 * step
     while True:
@@ -203,7 +203,7 @@ def triangle_from_corners(rng, step):
     return f"What is the area of the triangle with corners {shown}?", Fraction(doubled, 2)
 
 
-@recipe("box", "Geometry", 4, 5)
+@recipe("box", "Geometry", 4, 5, seconds=(130, 150))
 def box(rng, step):
     a, b, c = sorted(rng.choices(range(2, 25), k=3))
     if step == 0:
@@ -215,7 +215,7 @@ def box(rng, step):
     )
 
 
-@recipe("mixture", "Numbers", 4, 5)
+@recipe("mixture", "Numbers", 4, 5, seconds=(120, 140))
 def mixture(rng, step):
     x, y = rng.randint(2, 40), rng.randint(2, 40)
     p, q = rng.sample(range(5, 90, 5), 2)
@@ -232,7 +232,7 @@ def mixture(rng, step):
     )
 
 
-@recipe("sums_of_solutions", "Algebra", 5, 7)
+@recipe("sums_of_solutions", "Algebra", 5, 7, seconds=(100, 130, 130))
 def sums_of_solutions(rng, step):
     while True:
         p, q = rng.randint(3, 20), rng.randint(1, 40)
@@ -249,7 +249,7 @@ def sums_of_solutions(rng, step):
     return rf"{start}$\frac{{r}}{{s}} + \frac{{s}}{{r}}$?", Fraction(squares, q)
 
 
-@recipe("remainder_of_a_power", "Numbers", 5, 8)
+@recipe("remainder_of_a_power", "Numbers", 5, 8, seconds=(130, 140, 170, 200))
 def remainder_of_a_power(rng, step):
     m = rng.randint(6, 13) if step == 0 else rng.randint(13, 60) if step < 3 else rng.randint(60, 200)
     a, b = rng.randint(2, 40), rng.randint(2, 40)
@@ -259,7 +259,7 @@ def remainder_of_a_power(rng, step):
     return f"What is the remainder when ${a}^{{{n}}} + {b}^{{{k}}}$ is divided by ${m}$?", (pow(a, n, m) + pow(b, k, m)) % m
 
 
-@recipe("numbers_with_a_digit", "Counting", 5, 7)
+@recipe("numbers_with_a_digit", "Counting", 5, 7, seconds=(140, 180, 200))
 def numbers_with_a_digit(rng, step):
     digit = str(rng.randint(1, 9))
     if step < 2:
@@ -275,7 +275,7 @@ def numbers_with_a_digit(rng, step):
     )
 
 
-@recipe("sum_that_collapses", "Algebra", 6, 7)
+@recipe("sum_that_collapses", "Algebra", 6, 7, seconds=(130, 170))
 def sum_that_collapses(rng, step):
     start, gap, terms = rng.randint(1, 12), 1 if step == 0 else rng.randint(2, 7), rng.randint(8, 60)
     points = [start + gap * n for n in range(terms + 1)]
@@ -294,7 +294,7 @@ def power_in_factorial(number: int, prime: int) -> int:
     return total
 
 
-@recipe("inside_a_factorial", "Numbers", 6, 7)
+@recipe("inside_a_factorial", "Numbers", 6, 7, seconds=(120, 150))
 def inside_a_factorial(rng, step):
     if step == 0:
         number = rng.randint(30, 3000)
@@ -306,7 +306,7 @@ def inside_a_factorial(rng, step):
     )
 
 
-@recipe("no_shared_factor", "Numbers", 6, 8)
+@recipe("no_shared_factor", "Numbers", 6, 8, seconds=(140, 170, 190))
 def no_shared_factor(rng, step):
     number = rich_number(rng, 40, 800, 6)
     if step == 0:
@@ -324,7 +324,7 @@ def no_shared_factor(rng, step):
     )
 
 
-@recipe("matching_remainders", "Numbers", 6, 8)
+@recipe("matching_remainders", "Numbers", 6, 8, seconds=(150, 200, 240))
 def matching_remainders(rng, step):
     while True:
         mods = [rng.randint(4, 16) for _ in range(2 if step == 0 else 3)]
@@ -347,7 +347,7 @@ def matching_remainders(rng, step):
     )
 
 
-@recipe("unfair_coin", "Chance", 6, 8)
+@recipe("unfair_coin", "Chance", 6, 8, seconds=(120, 170, 190))
 def unfair_coin(rng, step):
     bottom = rng.randint(3, 10)
     top = rng.randint(1, bottom - 1)
@@ -370,7 +370,7 @@ def unfair_coin(rng, step):
     return f"{start}at least ${heads}$ {word}?", sum(chance(k) for k in range(heads, flips + 1))
 
 
-@recipe("count_solutions", "Counting", 6, 8)
+@recipe("count_solutions", "Counting", 6, 8, seconds=(170, 170, 240))
 def count_solutions(rng, step):
     total = rng.randint(12, 45)
     if step == 0:
@@ -419,7 +419,7 @@ def _whole_triangles() -> list[tuple[int, int, int, int]]:
 WHOLE_TRIANGLES = _whole_triangles()
 
 
-@recipe("triangle_from_sides", "Geometry", 6, 7)
+@recipe("triangle_from_sides", "Geometry", 6, 7, seconds=(190, 220))
 def triangle_from_sides(rng, step):
     a, b, c, height = rng.choice(WHOLE_TRIANGLES)
     area = Fraction(c * height, 2)
@@ -432,7 +432,7 @@ def triangle_from_sides(rng, step):
     return f"A triangle has sides {listed(sides)}. How long is the height onto the side of length ${sides[0]}$?", 2 * area / sides[0]
 
 
-@recipe("points_on_a_line", "Geometry", 6, 7)
+@recipe("points_on_a_line", "Geometry", 6, 7, seconds=(130, 160))
 def points_on_a_line(rng, step):
     dx, dy = coprime_pair(rng, 1, 9)
     pieces = rng.randint(4, 40)
@@ -452,7 +452,7 @@ def points_on_a_line(rng, step):
     )
 
 
-@recipe("sum_of_divisors", "Numbers", 6, 7)
+@recipe("sum_of_divisors", "Numbers", 6, 7, seconds=(130, 170))
 def sum_of_divisors(rng, step):
     number = rich_number(rng, 60, 3000, 8)
     parts = [d for d in range(1, number + 1) if number % d == 0]
