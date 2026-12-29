@@ -350,11 +350,31 @@ class ReportIn(BaseModel):
     reason: Literal["wrong_answer", "unclear", "other"]
 
 
+class DrawingPart(BaseModel):
+    """One line, arc or label of a drawing."""
+
+    kind: str
+    at: list[float]
+    text: str = ""
+
+
+class Drawing(BaseModel):
+    """A drawing that goes with a question. It's never exact, so nobody can measure the answer."""
+
+    width: float
+    height: float
+    # What it shows, for people who can't see it
+    about: str
+    parts: list[DrawingPart]
+
+
 class GameQuestion(BaseModel):
     """A question as a player sees it."""
 
     id: uuid.UUID
     text: str
+    # Empty for questions without a drawing
+    drawing: Drawing | None = None
     # The options to pick from. Empty when the answer is a number you type.
     options: list[str]
     # What this player picked or typed, or empty if they haven't answered yet

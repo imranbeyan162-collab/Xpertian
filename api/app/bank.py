@@ -42,6 +42,8 @@ class Picked:
     text: str
     answer: str
     difficulty: float
+    # The drawing that goes with it, if it has one
+    drawing: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -187,7 +189,7 @@ def pick_made(db: Session, topic: str, user_ids: list, level: int, count: int, r
                     continue
                 texts.add(mark_of(new.text))
                 areas[RECIPES[item.name].area] += 1
-                picked.append(Picked(f"{item.name}:{item.step}", new.text, write_number(new.answer), item.difficulty))
+                picked.append(Picked(f"{item.name}:{item.step}", new.text, write_number(new.answer), item.difficulty, new.drawing))
             chosen = again
             if not chosen:
                 break
@@ -328,6 +330,7 @@ def questions_from(picked: list[Picked]) -> list[Question]:
             answer=one.answer,
             seconds=seconds_of(one),
             bank_key=one.key,
+            drawing=one.drawing,
         )
         for position, one in enumerate(picked)
     ]

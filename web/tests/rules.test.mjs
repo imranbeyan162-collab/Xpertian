@@ -113,3 +113,13 @@ test("nobody can pick a level, a difficulty, a time or a photo", () => {
   const form = read("components", "challenge-form.tsx") + read("components", "dashboard.tsx");
   assert.doesNotMatch(form, /legend="(Level|Difficulty|Time)"|duration_seconds:|from-photos|mode=photo|type="file"/);
 });
+
+test("the website can draw everything the API sends, and says that it isn't exact", () => {
+  const figure = read("components", "figure.tsx");
+  const kinds = read("..", "api", "app", "recipes", "drawing.py").match(/^KINDS = \(([^)]+)\)$/m)[1];
+  assert.deepEqual([...figure.matchAll(/case "(\w+)":/g)].map(([, kind]) => kind).sort(), [...kinds.matchAll(/"(\w+)"/g)].map(([, kind]) => kind).sort());
+  assert.match(figure, /Not drawn exactly/);
+  // Labels are text, never code
+  assert.doesNotMatch(figure, /dangerouslySetInnerHTML/);
+  for (const page of ["game.tsx", "results.tsx"]) assert.match(read("components", page), /<Figure /, page);
+});

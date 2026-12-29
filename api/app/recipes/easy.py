@@ -4,6 +4,7 @@
 from fractions import Fraction
 from math import gcd
 
+from app.recipes import drawings_easy as draw
 from app.recipes.base import RIGHT_TRIANGLES, coprime_pair, frac, listed, poly, proper_fraction, recipe
 
 
@@ -61,6 +62,7 @@ def triangle_angles(rng, step):
         return (
             rf"Two angles of a triangle are ${a}^\circ$ and ${b}^\circ$. How many degrees is the third angle?",
             180 - a - b,
+            draw.triangle(a, b),
         )
     total = rng.choice((9, 10, 12, 15, 18, 20, 30, 36, 45, 60))
     a, b = sorted(rng.sample(range(1, total), 2))
@@ -79,7 +81,7 @@ def rectangle(rng, step):
     length = width + longer
     around = 2 * (width + length)
     if step == 0:
-        return f"A rectangle is ${length}$ cm long and its perimeter is ${around}$ cm. What is its area in cm²?", width * length
+        return f"A rectangle is ${length}$ cm long and its perimeter is ${around}$ cm. What is its area in cm²?", width * length, draw.rectangle(length, width, draw.cm(length))
     return (
         f"A rectangle is ${longer}$ cm longer than it is wide, and its perimeter is ${around}$ cm. What is its area in cm²?",
         width * length,

@@ -171,9 +171,22 @@ export type VoicePass = {
   token: string;
 };
 
+// One line, arc or label of a drawing, with its places in pixels
+export type DrawingPart = { kind: string; at: number[]; text: string };
+
+export type Drawing = {
+  width: number;
+  height: number;
+  // What it shows, for people who can't see it
+  about: string;
+  parts: DrawingPart[];
+};
+
 export type GameQuestion = {
   id: string;
   text: string;
+  // The drawing that goes with it. Null for questions without one.
+  drawing: Drawing | null;
   // Empty when you type a number instead of picking an option
   options: string[];
   // What you picked or typed, or null if you didn't answer

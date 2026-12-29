@@ -53,6 +53,7 @@ UPGRADES = [
     "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_invite_code ON users (invite_code)",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS invited_by_id UUID REFERENCES users (id) ON DELETE SET NULL",
     "CREATE INDEX IF NOT EXISTS ix_users_invited_by_id ON users (invited_by_id)",
+    "ALTER TABLE questions ADD COLUMN IF NOT EXISTS drawing JSON",
 ]
 with engine.begin() as connection:
     for upgrade in UPGRADES:

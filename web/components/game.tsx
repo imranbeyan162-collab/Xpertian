@@ -8,6 +8,7 @@ import { rightNow } from "../lib/clock";
 import { formatClock, nameOf } from "../lib/format";
 import { ALERT, BIG_PRIMARY_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { Avatar } from "./avatar";
+import { Figure } from "./figure";
 import { MathText } from "./math-text";
 
 type GameProps = {
@@ -29,6 +30,8 @@ const HURRY_SECONDS = 10;
 const STUCK_AFTER_MS = 2500;
 // The clock covers the top of the screen, so a question starts at least this many pixels down
 const BELOW_CLOCK = 130;
+// Screens narrower than this are phones, the same as "sm" in the styles
+const PHONE_WIDTH = 640;
 
 type QuestionClockProps = {
   secondsLeft: number;
@@ -222,7 +225,8 @@ export function Game({ code, players, questionCount, you }: GameProps) {
     if (currentId === null && !waiting) return;
     input.current?.focus({ preventScroll: true });
     const top = questionArea.current?.getBoundingClientRect().top ?? BELOW_CLOCK;
-    if (top < BELOW_CLOCK) window.scrollBy({ top: top - BELOW_CLOCK });
+    // On a phone it goes right below the clock, so there's room for the drawing and the answer box
+    if (top < BELOW_CLOCK || window.innerWidth < PHONE_WIDTH) window.scrollBy({ top: top - BELOW_CLOCK });
   }, [currentId, waiting]);
 
   function choose(reply: Reply) {
@@ -274,13 +278,22 @@ export function Game({ code, players, questionCount, you }: GameProps) {
             <h2
               key={current?.id ?? `before-${number}`}
               dir="auto"
-              className="animate-enter text-pretty text-2xl font-semibold leading-snug text-ink sm:text-[28px]"
+              // With a drawing there's less room, and on a phone the answer box should still fit on the screen
+              className={`animate-enter text-pretty font-semibold leading-snug text-ink ${
+                current?.drawing ? "text-lg sm:text-2xl" : "text-2xl sm:text-[28px]"
+              }`}
             >
               {current === null ? `Get ready for question ${number}.` : typing ? <MathText text={current.text} /> : current.text}
             </h2>
+            {current?.drawing && (
+              // It comes in together with the question
+              <div key={`drawing-${current.id}`} className="animate-enter">
+                <Figure drawing={current.drawing} />
+              </div>
+            )}
 
             {typing ? (
-              <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+              <form onSubmit={handleSubmit} noValidate className={`flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end ${current?.drawing ? "mt-4" : "mt-8"}`}>
                 <div className="min-w-0 flex-1">
                   <label htmlFor="typed-answer" className="text-sm text-graphite">
                     Your answer

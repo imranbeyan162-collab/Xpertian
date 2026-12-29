@@ -173,6 +173,8 @@ class Question(Base):
     seconds: Mapped[int] = mapped_column(default=0, server_default="0")
     # Which bank item it came from. Empty for questions about the host's own topic.
     bank_key: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    # What the website draws with it, see app/recipes/drawing.py. Empty for questions without a drawing.
+    drawing: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
 
     challenge: Mapped["Challenge"] = relationship(back_populates="questions")
 

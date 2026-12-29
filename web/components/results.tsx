@@ -9,6 +9,7 @@ import { nameOf, ordinal } from "../lib/format";
 import { isAnswered } from "../lib/questions";
 import { ALERT, HEADLINE, SECONDARY_BUTTON, SMALL_BUTTON, TEXT_BUTTON } from "../lib/styles";
 import { Avatar } from "./avatar";
+import { Figure } from "./figure";
 import { Icon } from "./icons";
 import { MathText } from "./math-text";
 import { PointsChip } from "./points-chip";
@@ -254,6 +255,7 @@ export function Results({ code, you, between }: ResultsProps) {
                   <p className="mt-2 text-[17px] font-semibold leading-snug text-ink">
                     {typed ? <MathText text={question.text} /> : question.text}
                   </p>
+                  {question.drawing && <Figure drawing={question.drawing} />}
                   {typed && <TypedAnswers question={question} />}
                   <ul className={typed ? "hidden" : "mt-4 flex flex-col gap-2"}>
                     {question.options.map((option, optionIndex) => {

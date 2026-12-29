@@ -4,6 +4,7 @@ root in them ask for the number in front of it."""
 
 from fractions import Fraction as F
 
+from app.recipes import drawings_easy as draw
 from app.recipes.base import RIGHT_TRIANGLES, recipe, redraw
 
 # Right triangles with whole-number sides that are easy to picture, smallest side first
@@ -35,19 +36,23 @@ def angles_at_a_point(rng, step):
         a, b = rng.randint(15, 100), rng.randint(15, 100)
         if a + b > 165:
             return None
-        return f"Three angles lie next to each other on a straight line. Two of them are {deg(a)} and {deg(b)}. How many degrees is the third one?", 180 - a - b
+        return f"Three angles lie next to each other on a straight line. Two of them are {deg(a)} and {deg(b)}. How many degrees is the third one?", 180 - a - b, draw.angles_side_by_side([a, 180 - a - b, b], [draw.deg(a), "?", draw.deg(b)], asked=1)
     if step == 1:
         a, b, c = (rng.randint(35, 130) for _ in range(3))
         if a + b + c > 340:
             return None
-        return f"Four angles meet at one point and fill a full turn. Three of them are {deg(a)}, {deg(b)} and {deg(c)}. How many degrees is the fourth one?", 360 - a - b - c
+        return f"Four angles meet at one point and fill a full turn. Three of them are {deg(a)}, {deg(b)} and {deg(c)}. How many degrees is the fourth one?", 360 - a - b - c, draw.angles_side_by_side([a, b, c, 360 - a - b - c], [draw.deg(a), draw.deg(b), draw.deg(c), "?"], asked=3)
     x, a, c = rng.randint(5, 25), rng.randint(2, 6), rng.randint(1, 5)
     b = rng.randint(-20, 40)
     d = 180 - (a + c) * x - b
     if b == 0 or d == 0 or a * x + b < 10 or c * x + d < 10 or a * x + b == c * x + d:
         return None
-    one, two = (f"$({'' if n == 1 else n}x {'-' if m < 0 else '+'} {abs(m)})^\\circ$" for n, m in ((a, b), (c, d)))
-    return f"Two angles lie next to each other on a straight line. They are {one} and {two}. How many degrees is the larger one?", max(a * x + b, c * x + d)
+    one, two = (f"({'' if n == 1 else n}x {'-' if m < 0 else '+'} {abs(m)})" for n, m in ((a, b), (c, d)))
+    return (
+        f"Two angles lie next to each other on a straight line. They are ${one}^\\circ$ and ${two}^\\circ$. How many degrees is the larger one?",
+        max(a * x + b, c * x + d),
+        draw.angles_side_by_side([a * x + b, c * x + d], [draw.deg(one), draw.deg(two)]),
+    )
 
 
 @recipe("side_and_perimeter", "Geometry", 1, 3, seconds=(65, 100, 120))
@@ -57,11 +62,11 @@ def side_and_perimeter(rng, step):
     if a == b:
         return None
     if step == 0:
-        return f"A rectangle has a perimeter of ${2 * (a + b)}$ cm, and one of its sides is ${a}$ cm long. How long is the side next to it, in cm?", b
+        return f"A rectangle has a perimeter of ${2 * (a + b)}$ cm, and one of its sides is ${a}$ cm long. How long is the side next to it, in cm?", b, draw.rectangle(a, b, draw.cm(a), "?")
     if step == 1:
         if (a + b) % 2:
             return None
-        return f"A rectangle is ${a}$ cm long and ${b}$ cm wide. A square has the same perimeter. What is the area of the square in cm²?", ((a + b) // 2) ** 2
+        return f"A rectangle is ${a}$ cm long and ${b}$ cm wide. A square has the same perimeter. What is the area of the square in cm²?", ((a + b) // 2) ** 2, draw.rectangle(a, b, draw.cm(a), draw.cm(b), square=True)
     times, wide = rng.randint(2, 7), rng.randint(2, 30)
     return f"A rectangle is ${times}$ times as long as it is wide. Its perimeter is ${2 * (times + 1) * wide}$ cm. What is its area in cm²?", times * wide * wide
 
@@ -71,15 +76,15 @@ def side_and_perimeter(rng, step):
 def triangle_height(rng, step):
     base, height = rng.randint(3, 40), rng.randint(3, 40)
     if step == 0:
-        return f"A triangle has a base of ${base}$ cm and a height of ${height}$ cm. What is its area in cm²?", F(base * height, 2)
+        return f"A triangle has a base of ${base}$ cm and a height of ${height}$ cm. What is its area in cm²?", F(base * height, 2), draw.triangle_with_height(base, height, draw.cm(height))
     if step == 1:
         if base * height % 2:
             return None
-        return f"A triangle has an area of ${base * height // 2}$ cm² and a base of ${base}$ cm. How high is it above that base, in cm?", height
+        return f"A triangle has an area of ${base * height // 2}$ cm² and a base of ${base}$ cm. How high is it above that base, in cm?", height, draw.triangle_with_height(base, height, "?")
     a, b, c = rng.choice(MEDIUM)
     if rng.random() < 0.5:
         a, b = b, a
-    return f"The two shorter sides of a right triangle are ${a}$ cm and ${b}$ cm long, and the longest side is ${c}$ cm. How far is the corner with the right angle from the longest side, in cm?", F(a * b, c)
+    return f"The two shorter sides of a right triangle are ${a}$ cm and ${b}$ cm long, and the longest side is ${c}$ cm. How far is the corner with the right angle from the longest side, in cm?", F(a * b, c), draw.right_triangle_with_height(a, b, c)
 
 
 @recipe("slanted_shapes", "Geometry", 1, 3, seconds=(80, 95, 110))
@@ -89,14 +94,14 @@ def slanted_shapes(rng, step):
     if step == 0:
         if h >= b:
             return None
-        return f"A parallelogram has sides of ${a}$ cm and ${b}$ cm. The two sides of ${a}$ cm are ${h}$ cm apart. What is its area in cm²?", a * h
+        return f"A parallelogram has sides of ${a}$ cm and ${b}$ cm. The two sides of ${a}$ cm are ${h}$ cm apart. What is its area in cm²?", a * h, draw.parallelogram(a, b, h)
     if a == b:
         return None
     if step == 1:
-        return f"A trapezium has parallel sides of ${a}$ cm and ${b}$ cm, and they are ${h}$ cm apart. What is its area in cm²?", F((a + b) * h, 2)
+        return f"A trapezium has parallel sides of ${a}$ cm and ${b}$ cm, and they are ${h}$ cm apart. What is its area in cm²?", F((a + b) * h, 2), draw.trapezium(a, b, h, draw.cm(b))
     if (a + b) * h % 2:
         return None
-    return f"A trapezium has an area of ${(a + b) * h // 2}$ cm². Its parallel sides are ${h}$ cm apart, and one of them is ${a}$ cm long. How long is the other one, in cm?", b
+    return f"A trapezium has an area of ${(a + b) * h // 2}$ cm². Its parallel sides are ${h}$ cm apart, and one of them is ${a}$ cm long. How long is the other one, in cm?", b, draw.trapezium(a, b, h, "?")
 
 
 @recipe("polygon_angles", "Geometry", 1, 4, seconds=(70, 80, 140, 140))
@@ -106,10 +111,10 @@ def polygon_angles(rng, step):
         name, sides = [("quadrilateral", 4), ("pentagon", 5)][step]
         known = [rng.randint(60, 140) for _ in range(sides - 1)]
         last = 180 * (sides - 2) - sum(known)
-        if not 40 <= last <= 160:
+        if not 40 <= last <= 160 or (drawing := draw.many_sides(known, last)) is None:
             return None
         listed = ", ".join(deg(angle) for angle in known[:-1])
-        return f"{'Three' if sides == 4 else 'Four'} angles of a {name} are {listed} and {deg(known[-1])}. How many degrees is the last one?", last
+        return f"{'Three' if sides == 4 else 'Four'} angles of a {name} are {listed} and {deg(known[-1])}. How many degrees is the last one?", last, drawing
     sides = rng.randint(6, 20)
     total = 180 * (sides - 2)
     if step == 2:
@@ -128,9 +133,9 @@ def circle_size(rng, step):
     r = rng.randint(3, 99)
     if step == 0:
         if rng.random() < 0.5:
-            return f"A circle has a radius of ${r}$ cm. Its edge is $k\\pi$ cm long. What is $k$?", 2 * r
+            return f"A circle has a radius of ${r}$ cm. Its edge is $k\\pi$ cm long. What is $k$?", 2 * r, draw.circle(r)
         r = rng.randint(3, 40)
-        return f"A circle has a radius of ${r}$ cm. Its area is $k\\pi$ cm². What is $k$?", r * r
+        return f"A circle has a radius of ${r}$ cm. Its area is $k\\pi$ cm². What is $k$?", r * r, draw.circle(r)
     if step == 1:
         across = rng.randint(5, 62)
         if rng.random() < 0.5:
@@ -138,7 +143,7 @@ def circle_size(rng, step):
         r = rng.randint(3, 40)
         return f"A circle has an area of ${r * r}\\pi$ cm². Its edge is $k\\pi$ cm long. What is $k$?", 2 * r
     small, wide = rng.randint(2, 30), rng.randint(1, 12)
-    return f"A round pond has a radius of ${small}$ m. A path of ${wide}$ m wide goes all the way around it. The area of the path is $k\\pi$ m². What is $k$?", (small + wide) ** 2 - small**2
+    return f"A round pond has a radius of ${small}$ m. A path of ${wide}$ m wide goes all the way around it. The area of the path is $k\\pi$ m². What is $k$?", (small + wide) ** 2 - small**2, draw.pond(small, wide)
 
 
 @recipe("block_and_tank", "Geometry", 1, 3, seconds=(85, 120, 100))
@@ -146,33 +151,34 @@ def circle_size(rng, step):
 def block_and_tank(rng, step):
     a, b, c = rng.randint(3, 20), rng.randint(3, 20), rng.randint(2, 15)
     if step == 0:
-        return f"A solid block is ${a}$ cm long, ${b}$ cm wide and ${c}$ cm high. What is its volume in cm³?", a * b * c
+        return f"A solid block is ${a}$ cm long, ${b}$ cm wide and ${c}$ cm high. What is its volume in cm³?", a * b * c, draw.block(a, b, c)
     if step == 1:
-        return f"A closed box is ${a}$ cm long, ${b}$ cm wide and ${c}$ cm high. What is the area of all its sides together, with the top and the bottom, in cm²?", 2 * (a * b + b * c + a * c)
+        return f"A closed box is ${a}$ cm long, ${b}$ cm wide and ${c}$ cm high. What is the area of all its sides together, with the top and the bottom, in cm²?", 2 * (a * b + b * c + a * c), draw.block(a, b, c)
     long, wide, litres = 5 * rng.randint(4, 20), 5 * rng.randint(3, 12), rng.randint(2, 90)
     deep = F(1000 * litres, long * wide)
     if 100 % deep.denominator or not 2 <= deep <= 80:
         return None
-    return f"A fish tank is ${long}$ cm long and ${wide}$ cm wide. You pour in ${litres}$ litres of water. How deep is the water in cm? One litre is $1000$ cm³.", deep
+    return f"A fish tank is ${long}$ cm long and ${wide}$ cm wide. You pour in ${litres}$ litres of water. How deep is the water in cm? One litre is $1000$ cm³.", deep, draw.tank(long, wide, float(deep))
 
 
 @recipe("moving_points", "Geometry", 1, 3, seconds=(60, 75, 120))
 @redraw
 def moving_points(rng, step):
     x, y, p, q = (rng.randint(-12, 12) for _ in range(4))
-    if 0 in (x, y, p, q):
+    # A point on the mirror, or on the point it turns around, doesn't move at all
+    if 0 in (x, y, p, q) or x == p or y == q:
         return None
     if step == 0:
         right, down = rng.randint(2, 20), rng.randint(2, 20)
-        return f"The point {point(x, y)} moves ${right}$ to the right and then ${down}$ down. What do you get when you add its two new coordinates?", x + right + y - down
+        return f"The point {point(x, y)} moves ${right}$ to the right and then ${down}$ down. What do you get when you add its two new coordinates?", x + right + y - down, draw.moved(f"({x}, {y})", right, down)
     first = rng.random() < 0.5
     asked = "first" if first else "second"
     if step == 1:
         # A mirror through (p, q), standing up or lying down
         if first:
-            return f"The point {point(x, y)} is reflected in the line $x = {p}$. What is the first coordinate of its mirror image?", 2 * p - x
-        return f"The point {point(x, y)} is reflected in the line $y = {q}$. What is the second coordinate of its mirror image?", 2 * q - y
-    return f"The point {point(x, y)} makes a quarter turn around the point {point(p, q)}, against the direction of a clock's hands. What is the {asked} coordinate of the point where it ends?", p + q - y if first else q - p + x
+            return f"The point {point(x, y)} is reflected in the line $x = {p}$. What is the first coordinate of its mirror image?", 2 * p - x, draw.mirrored(f"({x}, {y})", f"x = {p}", True, 1 if x > p else -1)
+        return f"The point {point(x, y)} is reflected in the line $y = {q}$. What is the second coordinate of its mirror image?", 2 * q - y, draw.mirrored(f"({x}, {y})", f"y = {q}", False, 1 if y > q else -1)
+    return f"The point {point(x, y)} makes a quarter turn around the point {point(p, q)}, against the direction of a clock's hands. What is the {asked} coordinate of the point where it ends?", p + q - y if first else q - p + x, draw.quarter_turn(f"({x}, {y})", f"({p}, {q})", x - p, y - q)
 
 
 @recipe("equal_sides", "Geometry", 1, 3, seconds=(60, 75, 110))
@@ -181,22 +187,22 @@ def equal_sides(rng, step):
     top = 2 * rng.randint(8, 80)
     if step == 0:
         if rng.random() < 0.5:
-            return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long, and the angle at $A$ is {deg(top)}. How many degrees is the angle at $B$?", 90 - top // 2
+            return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long, and the angle at $A$ is {deg(top)}. How many degrees is the angle at $B$?", 90 - top // 2, draw.equal_sides(top, "A", draw.deg(top), "B")
         low = rng.randint(12, 84)
-        return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long, and the angle at $B$ is {deg(low)}. How many degrees is the angle at $A$?", 180 - 2 * low
+        return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long, and the angle at $B$ is {deg(low)}. How many degrees is the angle at $A$?", 180 - 2 * low, draw.equal_sides(180 - 2 * low, "B", draw.deg(low), "A")
     if step == 1:
         if rng.random() < 0.5:
-            return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long, and the angle at $A$ is {deg(top)}. The side $BC$ is made longer past $C$, to a point $D$. How many degrees is angle $ACD$?", 90 + top // 2
+            return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long, and the angle at $A$ is {deg(top)}. The side $BC$ is made longer past $C$, to a point $D$. How many degrees is angle $ACD$?", 90 + top // 2, draw.equal_sides(top, "A", draw.deg(top), "D")
         outside = rng.randint(95, 170)
-        return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long. The side $BC$ is made longer past $C$, to a point $D$, and angle $ACD$ is {deg(outside)}. How many degrees is the angle at $A$?", 2 * outside - 180
+        return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long. The side $BC$ is made longer past $C$, to a point $D$, and angle $ACD$ is {deg(outside)}. How many degrees is the angle at $A$?", 2 * outside - 180, draw.equal_sides(2 * outside - 180, "D", draw.deg(outside), "A")
     if rng.random() < 0.6:
         low = rng.randint(12, 88)
-        return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long, and the angle at $A$ is {deg(180 - 2 * low)}. The line that cuts the angle at $B$ in half meets $AC$ at $D$. How many degrees is angle $BDC$?", 180 - F(3 * low, 2)
+        return f"In triangle $ABC$, the sides $AB$ and $AC$ are equally long, and the angle at $A$ is {deg(180 - 2 * low)}. The line that cuts the angle at $B$ in half meets $AC$ at $D$. How many degrees is angle $BDC$?", 180 - F(3 * low, 2), draw.equal_sides_halved(low)
     low = rng.randint(61, 89)
     start = "In triangle $ABC$, the sides $AB$ and $AC$ are equally long. Point $D$ lies on side $AC$ so that $BD$ is as long as $BC$."
     if rng.random() < 0.5:
-        return f"{start} The angle at $A$ is {deg(180 - 2 * low)}. How many degrees is angle $ABD$?", 3 * low - 180
-    return f"{start} Angle $ABD$ is {deg(3 * low - 180)}. How many degrees is the angle at $A$?", 180 - 2 * low
+        return f"{start} The angle at $A$ is {deg(180 - 2 * low)}. How many degrees is angle $ABD$?", 3 * low - 180, draw.equal_sides_inside(low, "A", draw.deg(180 - 2 * low))
+    return f"{start} Angle $ABD$ is {deg(3 * low - 180)}. How many degrees is the angle at $A$?", 180 - 2 * low, draw.equal_sides_inside(low, "ABD", draw.deg(3 * low - 180))
 
 
 @recipe("parallel_lines", "Geometry", 1, 3, seconds=(60, 85, 110))
@@ -205,20 +211,28 @@ def parallel_lines(rng, step):
     a, b = rng.randint(15, 80), rng.randint(15, 80)
     if step == 0:
         a = rng.choice([n for n in range(20, 161) if n != 90])
-        where = rng.choice(["on the same side of it", "on opposite sides of it"])
-        return f"A third line crosses two parallel lines. Look at two angles that lie between the parallel lines, one at each crossing, {where}. One of them is {deg(a)}. How many degrees is the other one?", 180 - a if "same" in where else a
-    lines = "Two parallel lines both run from left to right. One starts at $A$ and goes through $B$, the other starts at $C$ and goes through $D$. Point $E$ lies between the lines."
+        same = rng.random() < 0.5
+        where = "on the same side of the third line" if same else "on opposite sides of the third line"
+        return (
+            f"A third line crosses two parallel lines. The two marked angles lie between the parallel lines, {where}. One of them is {deg(a)}. How many degrees is the other one?",
+            180 - a if same else a,
+            draw.crossed_lines(a, draw.deg(a), "?", same),
+        )
+    lines = "The lines $AB$ and $CD$ are parallel and run the same way, from left to right. Point $E$ lies between them."
     if step == 1:
-        return f"{lines} Angle $BAE$ is {deg(a)} and angle $DCE$ is {deg(b)}. How many degrees is angle $AEC$?", a + b
+        return f"{lines} Angle $BAE$ is {deg(a)} and angle $DCE$ is {deg(b)}. How many degrees is angle $AEC$?", a + b, draw.between_parallels(a, b)
     x, n, m = rng.randint(6, 24), rng.randint(2, 5), rng.randint(1, 5)
     plus = rng.randint(3, 30)
     rest = 180 - (n + m) * x - plus
     big, small = n * x + plus, m * x + rest
     if rest <= 0 or min(big, small) < 20 or big == small:
         return None
-    one = f"$({n}x + {plus})^\\circ$"
-    two = f"$({'' if m == 1 else m}x + {rest})^\\circ$"
-    return f"A third line crosses two parallel lines. Two angles that lie between the parallel lines, on the same side of the third line, are {one} and {two}. How many degrees is the smaller one?", min(big, small)
+    one, two = f"({n}x + {plus})", f"({'' if m == 1 else m}x + {rest})"
+    return (
+        f"A third line crosses two parallel lines. The two marked angles lie between the parallel lines, on the same side of the third line. They are ${one}^\\circ$ and ${two}^\\circ$. How many degrees is the smaller one?",
+        min(big, small),
+        draw.crossed_lines(big, draw.deg(one), draw.deg(two)),
+    )
 
 
 # ---------- Levels 2 to 5 ----------

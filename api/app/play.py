@@ -307,6 +307,7 @@ def as_seen(question: Question, answer: Answer | None = None, finished: bool = F
     return GameQuestion(
         id=question.id,
         text=question.text,
+        drawing=question.drawing,
         options=question.options,
         your_answer=answer.chosen_index if answer else None,
         your_typed=(answer.typed or None) if answer else None,

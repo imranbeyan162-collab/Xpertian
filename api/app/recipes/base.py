@@ -23,7 +23,8 @@ class Recipe:
     highest: int
     # How long a question gets at each level from lowest to highest, with reading and working it out on paper
     seconds: tuple[int, ...]
-    build: Callable[[Random, int], tuple[str, int | Fraction]]
+    # Gives the question and its answer, and maybe a drawing
+    build: Callable[[Random, int], tuple]
 
     def seconds_at(self, level: int) -> int:
         """The time at this level. Levels outside its range use its nearest one."""
@@ -36,6 +37,8 @@ class Made:
 
     text: str
     answer: Fraction
+    # Made by drawing.py. Empty when the question has none.
+    drawing: dict | None = None
 
 
 RECIPES: dict[str, Recipe] = {}
@@ -90,15 +93,18 @@ def make(key: str, level: int, rng: Random) -> Made:
     step = min(max(level, chosen.lowest), chosen.highest) - chosen.lowest
     easy_guesses = 0
     for _ in range(MAX_DRAWS):
-        text, answer = chosen.build(rng, step)
+        text, answer, *drawing = chosen.build(rng, step)
         answer = Fraction(answer)
+        # Some numbers can't be drawn well, like an angle of 3 degrees
+        if drawing == [None]:
+            continue
         if not is_nice(answer, chosen.lowest + step, chosen.area):
             continue
         # 0 and 1 are what people type when they guess, so mostly pick a version with another answer
         if answer in (0, 1) and easy_guesses < 3:
             easy_guesses += 1
             continue
-        return Made(text, answer)
+        return Made(text, answer, *drawing)
     raise RuntimeError(f"{key} found no nice answer.")
 
 
