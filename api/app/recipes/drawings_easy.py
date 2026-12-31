@@ -310,7 +310,7 @@ def pond(radius: int, wide: int) -> dict | None:
     return sketch.finish("A round pond with a path around it")
 
 
-def _block(sketch: Sketch, long: int, wide: int, high: float) -> tuple[float, Spot]:
+def box_edges(sketch: Sketch, long: int, wide: int, high: float) -> Spot:
     """The edges of a box you can see, and how far its back lies up and to the right."""
     back = 0.62 * rough_ratio(wide, long, most=0.84)
     x, y = back * 0.8, back * 0.6
@@ -321,14 +321,14 @@ def _block(sketch: Sketch, long: int, wide: int, high: float) -> tuple[float, Sp
     sketch.line((1 + x, y), (1 + x, high + y))
     sketch.size((0, 0), (1, 0), cm(long), (0.5, 1))
     sketch.size((1, 0), (1 + x, y), cm(wide), (0, 1))
-    return high, (x, y)
+    return x, y
 
 
 def block(long: int, wide: int, high: int) -> dict | None:
     top = rough_ratio(high, long)
     sketch = Sketch()
     sketch.shape([(0, 0), (1, 0), (1, top), (0, top)])
-    _block(sketch, long, wide, top)
+    box_edges(sketch, long, wide, top)
     sketch.size((0, 0), (0, top), cm(high), (1, 0))
     return sketch.finish("A box")
 
@@ -342,7 +342,7 @@ def tank(long: int, wide: int, deep: float) -> dict | None:
     sketch.line((0, water), (0, top))
     sketch.line((1, water), (1, top))
     sketch.line((0, top), (1, top))
-    _, (x, y) = _block(sketch, long, wide, top)
+    x, y = box_edges(sketch, long, wide, top)
     sketch.fill([(1, 0), (1 + x, y), (1 + x, water + y), (1, water)])
     sketch.line((1, water), (1 + x, water + y))
     sketch.size((0, 0), (0, water), "?", (1, 0))

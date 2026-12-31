@@ -5,6 +5,7 @@ from fractions import Fraction
 from math import gcd
 
 from app.recipes import drawings_easy as draw
+from app.recipes import drawings_middle as draw_more
 from app.recipes.base import RIGHT_TRIANGLES, coprime_pair, frac, listed, poly, proper_fraction, recipe
 
 
@@ -225,12 +226,14 @@ def similar_shapes(rng, step):
             f"A pole ${height}$ m tall has a shadow ${a * size}$ m long. At the same moment a tower has a shadow ${b * size * 3}$ m long. "
             "How many metres tall is the tower?",
             Fraction(height * b * 3, a),
+            draw_more.shadows(height, a * size, b * size * 3),
         )
     scale, side = rng.randint(1, 5), rng.randint(2, 12)
     return (
         f"Two triangles have the same shape. Their areas are ${a * a * scale}$ and ${b * b * scale}$. "
         f"One side of the smaller triangle is ${side * a}$. How long is the matching side of the larger one?",
         side * b,
+        draw_more.same_shape(side * a, side * b),
     )
 
 
@@ -288,11 +291,12 @@ def right_triangle(rng, step):
         short, tall = tall, short
     if step == 0:
         if rng.random() < 0.5:
-            return f"The two shorter sides of a right triangle are ${short}$ and ${tall}$. How long is the longest side?", longest
-        return f"A right triangle has longest side ${longest}$ and another side ${short}$. How long is the third side?", tall
+            return f"The two shorter sides of a right triangle are ${short}$ and ${tall}$. How long is the longest side?", longest, draw_more.right_triangle((short, tall, longest), 2)
+        return f"A right triangle has longest side ${longest}$ and another side ${short}$. How long is the third side?", tall, draw_more.right_triangle((short, tall, longest), 1)
     return (
         f"A triangle has two sides of length ${longest}$ and a third side of length ${2 * short}$. What is its area?",
         short * tall,
+        draw_more.two_equal_sides(2 * short, longest, tall, unit=False),
     )
 
 

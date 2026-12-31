@@ -5,6 +5,7 @@ root in them ask for the number in front of it."""
 from fractions import Fraction as F
 
 from app.recipes import drawings_easy as draw
+from app.recipes import drawings_middle as draw_more
 from app.recipes.base import RIGHT_TRIANGLES, recipe, redraw
 
 # Right triangles with whole-number sides that are easy to picture, smallest side first
@@ -87,7 +88,7 @@ def triangle_height(rng, step):
     return f"The two shorter sides of a right triangle are ${a}$ cm and ${b}$ cm long, and the longest side is ${c}$ cm. How far is the corner with the right angle from the longest side, in cm?", F(a * b, c), draw.right_triangle_with_height(a, b, c)
 
 
-@recipe("slanted_shapes", "Geometry", 1, 3, seconds=(80, 95, 110))
+@recipe("slanted_shapes", "Geometry", 1, 3, seconds=(100, 110, 120))
 @redraw
 def slanted_shapes(rng, step):
     a, b, h = rng.randint(4, 40), rng.randint(3, 40), rng.randint(3, 30)
@@ -161,7 +162,7 @@ def block_and_tank(rng, step):
     return f"A fish tank is ${long}$ cm long and ${wide}$ cm wide. You pour in ${litres}$ litres of water. How deep is the water in cm? One litre is $1000$ cm³.", deep, draw.tank(long, wide, float(deep))
 
 
-@recipe("moving_points", "Geometry", 1, 3, seconds=(60, 75, 120))
+@recipe("moving_points", "Geometry", 1, 3, seconds=(80, 90, 120))
 @redraw
 def moving_points(rng, step):
     x, y, p, q = (rng.randint(-12, 12) for _ in range(4))
@@ -181,7 +182,7 @@ def moving_points(rng, step):
     return f"The point {point(x, y)} makes a quarter turn around the point {point(p, q)}, against the direction of a clock's hands. What is the {asked} coordinate of the point where it ends?", p + q - y if first else q - p + x, draw.quarter_turn(f"({x}, {y})", f"({p}, {q})", x - p, y - q)
 
 
-@recipe("equal_sides", "Geometry", 1, 3, seconds=(60, 75, 110))
+@recipe("equal_sides", "Geometry", 1, 3, seconds=(75, 85, 110))
 @redraw
 def equal_sides(rng, step):
     top = 2 * rng.randint(8, 80)
@@ -239,20 +240,24 @@ def parallel_lines(rng, step):
 
 
 @recipe("painted_block", "Geometry", 2, 5, seconds=(100, 120, 130, 150))
+@redraw
 def painted_block(rng, step):
     a, b, c = (rng.randint(3, 12) for _ in range(3))
-    start = f"A wooden block of ${a}$ by ${b}$ by ${c}$ cm is painted on the outside and then cut into cubes of $1$ cm."
+    # The first three questions don't say which side is which, so the longest one lies in front
+    drawing = draw_more.painted_block(*(sorted((a, b, c), reverse=True) if step < 3 else (a, b, c)))
+    start = f"A wooden block of ${a}$ cm by ${b}$ cm by ${c}$ cm is painted on the outside and then cut into cubes of $1$ cm."
     x, y, z = a - 2, b - 2, c - 2
     if step == 0:
-        return f"{start} How many cubes have no paint on them at all?", x * y * z
+        return f"{start} How many cubes have no paint on them at all?", x * y * z, drawing
     if step == 1:
-        return f"{start} How many cubes have paint on exactly two of their sides?", 4 * (x + y + z)
+        return f"{start} How many cubes have paint on exactly two of their sides?", 4 * (x + y + z), drawing
     if step == 2:
-        return f"{start} How many cubes have paint on exactly one of their sides?", 2 * (x * y + y * z + x * z)
+        return f"{start} How many cubes have paint on exactly one of their sides?", 2 * (x * y + y * z + x * z), drawing
     return (
         f"A wooden block is ${a}$ cm long, ${b}$ cm wide and ${c}$ cm high. The top and the four upright sides are painted, but not the bottom. "
         "Then it's cut into cubes of $1$ cm. How many cubes have paint on exactly one of their sides?",
         x * y + 2 * (x + y) * (c - 1),
+        drawing,
     )
 
 
@@ -263,11 +268,12 @@ def points_between(rng, step):
     if (x, y) == (u, v):
         return None
     if step == 0:
-        return f"$M$ is the middle of the line from {point(x, y)} to {point(u, v)}. What do you get when you add the two coordinates of $M$?", F(x + u + y + v, 2)
+        return f"$M$ is the middle of the line from {point(x, y)} to {point(u, v)}. What do you get when you add the two coordinates of $M$?", F(x + u + y + v, 2), draw_more.line_with_ends(u - x, v - y, f"({x}, {y})", f"({u}, {v})", "M")
     if step == 1:
         a, b, c = rng.choice(SMALL[:20])
         a, b = rng.choice([(a, b), (b, a)])
-        return f"How far is the point {point(x, y)} from the point {point(x + rng.choice([-a, a]), y + rng.choice([-b, b]))}?", c
+        u, v = x + rng.choice([-a, a]), y + rng.choice([-b, b])
+        return f"How far is the point {point(x, y)} from the point {point(u, v)}?", c, draw_more.line_with_ends(u - x, v - y, f"({x}, {y})", f"({u}, {v})")
     if step == 2:
         p, q = rng.randint(-15, 15), rng.randint(-15, 15)
         if (u - x) * (q - y) == (p - x) * (v - y):
@@ -276,9 +282,10 @@ def points_between(rng, step):
         return (
             f"$ABCD$ is a parallelogram, with its corners in this order. $A$ is {point(x, y)}, $B$ is {point(u, v)} and $C$ is {point(p, q)}. What is the {'first' if first else 'second'} coordinate of $D$?",
             x + p - u if first else y + q - v,
+            draw_more.parallelogram_with_names((u - x, v - y), (p - u, q - v)),
         )
     m, n = rng.sample(range(1, 8), 2)
-    return f"Point $P$ lies on the line from $A({x}, {y})$ to $B({u}, {v})$, and $AP : PB = {m} : {n}$. What do you get when you add the two coordinates of $P$?", F(n * (x + y) + m * (u + v), m + n)
+    return f"Point $P$ lies on the line from $A({x}, {y})$ to $B({u}, {v})$, and $AP : PB = {m} : {n}$. What do you get when you add the two coordinates of $P$?", F(n * (x + y) + m * (u + v), m + n), draw_more.cut_line(u - x, v - y, f"A({x}, {y})", f"B({u}, {v})", "P", m, n)
 
 
 @recipe("across_the_shape", "Geometry", 2, 5, seconds=(100, 120, 130, 140))
@@ -287,19 +294,19 @@ def across_the_shape(rng, step):
     a, b, c = rng.choice(SMALL)
     if step == 0:
         if rng.random() < 0.4:
-            return f"A rectangle is ${b}$ cm long and ${a}$ cm wide. How far is it from one corner to the opposite corner, in cm?", c
+            return f"A rectangle is ${b}$ cm long and ${a}$ cm wide. How far is it from one corner to the opposite corner, in cm?", c, draw_more.rectangle_corner_to_corner((b, a, c), (0, 1), 2)
         a, b = rng.choice([(a, b), (b, a)])
-        return f"One side of a rectangle is ${a}$ cm long. It is ${c}$ cm from one corner to the opposite corner. How long is the side next to it, in cm?", b
+        return f"One side of a rectangle is ${a}$ cm long. It is ${c}$ cm from one corner to the opposite corner. How long is the side next to it, in cm?", b, draw_more.rectangle_corner_to_corner((a, b, c), (0, 2), 1)
     if step == 1:
         if rng.random() < 0.6:
             a, b = rng.choice([(a, b), (b, a)])
-            return f"All four sides of a shape are ${c}$ cm long. The line between two of its opposite corners is ${2 * a}$ cm long. How long is the line between the other two, in cm?", 2 * b
-        return f"All four sides of a shape are equally long. The lines between its opposite corners are ${2 * a}$ cm and ${2 * b}$ cm long. What is its perimeter in cm?", 4 * c
+            return f"All four sides of a shape are ${c}$ cm long. The line between two of its opposite corners is ${2 * a}$ cm long. How long is the line between the other two, in cm?", 2 * b, draw_more.four_equal_sides(a, b, c, False)
+        return f"All four sides of a shape are equally long. The lines between its opposite corners are ${2 * a}$ cm and ${2 * b}$ cm long. What is its perimeter in cm?", 4 * c, draw_more.four_equal_sides(a, b, c, True)
     a, b = rng.choice([(a, b), (b, a)])
     if step == 2:
-        return f"Two sides of a triangle are ${c}$ cm long, and the third side is ${2 * a}$ cm. What is its area in cm²?", a * b
+        return f"Two sides of a triangle are ${c}$ cm long, and the third side is ${2 * a}$ cm. What is its area in cm²?", a * b, draw_more.two_equal_sides(2 * a, c, b)
     top = rng.randint(2, 40)
-    return f"A trapezium has parallel sides of ${top}$ cm and ${top + 2 * a}$ cm. Its other two sides are both ${c}$ cm long. What is its area in cm²?", (top + a) * b
+    return f"A trapezium has parallel sides of ${top}$ cm and ${top + 2 * a}$ cm. Its other two sides are both ${c}$ cm long. What is its area in cm²?", (top + a) * b, draw_more.even_trapezium(top, top + 2 * a, c, b)
 
 
 # ---------- Levels 3 to 6 ----------
@@ -315,22 +322,22 @@ def pie_slices(rng, step):
     if step == 0:
         if 4 % edge.denominator:
             return None
-        return f"A slice of a round pizza has a radius of ${r}$ cm and an angle of {deg(angle)} at the tip. Its curved edge is $k\\pi$ cm long. What is $k$?", edge
+        return f"A slice of a round pizza has a radius of ${r}$ cm and an angle of {deg(angle)} at the tip. Its curved edge is $k\\pi$ cm long. What is $k$?", edge, draw_more.pizza_slice(angle, draw.deg(angle), draw.cm(r))
     if step == 1:
         if 4 % area.denominator:
             return None
-        return f"A slice of a round pizza has a radius of ${r}$ cm and an angle of {deg(angle)} at the tip. Its area is $k\\pi$ cm². What is $k$?", area
+        return f"A slice of a round pizza has a radius of ${r}$ cm and an angle of {deg(angle)} at the tip. Its area is $k\\pi$ cm². What is $k$?", area, draw_more.pizza_slice(angle, draw.deg(angle), draw.cm(r))
     if step == 2:
         if edge.denominator > 1 or area.denominator > 1:
             return None
-        return f"A slice of a round pizza has an area of ${area}\\pi$ cm², and its curved edge is ${edge}\\pi$ cm long. How many degrees is the angle at its tip?", angle
+        return f"A slice of a round pizza has an area of ${area}\\pi$ cm², and its curved edge is ${edge}\\pi$ cm long. How many degrees is the angle at its tip?", angle, draw_more.pizza_slice(angle, "?", edge=f"{edge}π cm", area=f"{area}π cm²")
     a, b, c, share = rng.choice([(3, 4, 5, "216"), (4, 3, 5, "288"), (7, 24, 25, "100.8"), (24, 7, 25, "345.6")])
     size = rng.randint(1, 40 if c == 5 else 16)
     a, b, c = size * a, size * b, size * c
     start = f"A slice is cut out of round paper with a radius of ${c}$ cm. Its angle at the tip is {deg(share)}. You bend it until its straight edges meet, so it becomes a cone."
     if a * a * b > 9000 or rng.random() < 0.3:
-        return f"{start} How high is the cone, in cm?", b
-    return f"{start} The volume of the cone is $k\\pi$ cm³. What is $k$?", F(a * a * b, 3)
+        return f"{start} How high is the cone, in cm?", b, draw_more.slice_and_cone(c, float(share), draw.deg(share), True)
+    return f"{start} The volume of the cone is $k\\pi$ cm³. What is $k$?", F(a * a * b, 3), draw_more.slice_and_cone(c, float(share), draw.deg(share), False)
 
 
 @recipe("third_side", "Geometry", 3, 5, seconds=(90, 150, 180))
@@ -338,7 +345,7 @@ def pie_slices(rng, step):
 def third_side(rng, step):
     a, b = sorted(rng.sample(range(3, 40), 2))
     if step == 0:
-        return f"Two sides of a triangle are ${a}$ cm and ${b}$ cm long. The length of the third side is a whole number of centimetres. How many different lengths can it have?", 2 * a - 1
+        return f"Two sides of a triangle are ${a}$ cm and ${b}$ cm long. The length of the third side is a whole number of centimetres. How many different lengths can it have?", 2 * a - 1, draw_more.third_side(a, b)
     if step == 1:
         around = rng.randint(12, 150)
         # The two equal sides are longer than a quarter of the perimeter and shorter than half of it

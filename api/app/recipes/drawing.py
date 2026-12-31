@@ -71,6 +71,12 @@ def rough_ratio(high: float, wide: float, most: float = 1.35) -> float:
     return min(fitting, key=lambda ratio: abs(log(ratio / real)))
 
 
+def is_far_off(known: list[tuple[float, float]], drawn: float, real: float) -> bool:
+    """Whether nobody can find a length with a ruler. known has the sizes that are written in the drawing, each as it's
+    drawn and as it really is. With every one of them as the ruler, the asked length comes out at least 5% wrong."""
+    return all(abs(size / shown * drawn / real - 1) >= 0.05 for shown, size in known)
+
+
 # ---------- Drawing ----------
 
 
@@ -172,6 +178,10 @@ class Sketch:
         """A label next to a point, on the side that isn't near the point away."""
         self._add("name", [spot, away], label, only=1)
 
+    def write(self, spot: Spot, label: str) -> None:
+        """A label with its middle at this point."""
+        self._add("write", [spot], label)
+
     def finish(self, about: str) -> dict | None:
         """The drawing as the website gets it. about says in a few words what it is, for people who can't see it.
         Nothing comes back when a label would sit on top of something else."""
@@ -245,6 +255,8 @@ class Sketch:
                 out = (-b, a) if (x - away[0]) * -b + (y - away[1]) * a >= 0 else (b, -a)
                 far = _reach(more[0], out) + 5
                 write(more[0], x + out[0] * far, y + out[1] * far)
+            elif kind == "write":
+                write(more[0], *spots[0])
             elif kind == "name":
                 spot, away = spots
                 out = _unit(away, spot)
@@ -285,6 +297,9 @@ def _is_crowded(parts: list[dict]) -> bool:
         if any(left < other[2] and other[0] < right and top < other[3] and other[1] < bottom for other in boxes[number + 1 :]):
             return True
         for one, two in lines:
+            # Most lines are nowhere near this label
+            if max(one[0], two[0]) <= left or min(one[0], two[0]) >= right or max(one[1], two[1]) <= top or min(one[1], two[1]) >= bottom:
+                continue
             steps = int(hypot(two[0] - one[0], two[1] - one[1])) + 1
             if any(left < x < right and top < y < bottom for x, y in (between(one, two, step / steps) for step in range(steps + 1))):
                 return True
